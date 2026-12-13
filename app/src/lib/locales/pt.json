@@ -383,5 +383,6 @@
   "Each key shows its rapid trigger press distance, or off. Click a key to edit it alone.": "Cada tecla mostra a distância de pressão do rapid trigger, ou não. Clique em uma tecla para editá-la sozinha.",
   "Click a key to give it a kind.": "Clique em uma tecla para dar um tipo a ela.",
   "Redo": "Refazer",
-  "The keymap changed elsewhere, so there is nothing to undo.": "O mapa de teclas mudou em outro lugar, então não há nada para desfazer."
+  "The keymap changed elsewhere, so there is nothing to undo.": "O mapa de teclas mudou em outro lugar, então não há nada para desfazer.",
+  "Drag one of these onto a key to assign it.": "Arraste uma destas para uma tecla para atribuí-la."
 }

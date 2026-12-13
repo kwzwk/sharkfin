@@ -36,6 +36,7 @@ import { DISABLED_GLYPH, PASSTHRU_GLYPH, entryLabel, usageLabel, type Assignable
 import { hasMacKeyActions, keyActionLabel } from "@/lib/key-action";
 import { getSettings, readKeymap, readFnKeymap, setKey, type ConnectedDevice } from "@/lib/backend";
 import Waiting from "@/components/Waiting";
+import KeyTray from "@/components/KeyTray";
 import { emptyHistory, historyFor, keepHistory, record, step, type Direction } from "@/lib/key-history";
 import { Banner, PageHeader, Segmented } from "@/components/Page";
 
@@ -210,15 +211,18 @@ export default function KeymapPage({
     }
   };
 
-  const assign = async (a: Assignable) => {
-    if (!selected || !entries || pending || switching) return;
-    const slot = selected.matrixIndex!;
+  const assignTo = async (slot: number, a: Assignable) => {
+    if (!entries || busy || pending || switching) return;
     const before = entries.get(slot) ?? [0, 0, 0, 0];
     if (!(await write(slot, a.entry))) return;
     remember(record(history, { slot, before, after: [...a.entry] }));
     rememberRecent(a);
     // The cap itself says the write landed; the picker closes on it.
     setSelected(null);
+  };
+
+  const assign = async (a: Assignable) => {
+    if (selected) await assignTo(selected.matrixIndex!, a);
   };
 
   const travel = async (direction: Direction) => {
@@ -558,6 +562,7 @@ export default function KeymapPage({
               entry ? labelFor(k.matrixIndex, entry) : (k.text ?? k.code)
             }
             onSelect={setSelected}
+            onDropKey={pending ? undefined : (k, key) => assignTo(k.matrixIndex!, key)}
           />
 
           <p className="text-center text-xs text-muted-foreground">
@@ -601,6 +606,9 @@ export default function KeymapPage({
               })}
             </div>
           )}
+
+          {/* In Mac mode a stored key acts as another, which the tray can't show. */}
+          {!pending && !(macMode && hasMacKeyActions(device?.deviceId)) && <KeyTray />}
 
           {picker}
         </Popover>

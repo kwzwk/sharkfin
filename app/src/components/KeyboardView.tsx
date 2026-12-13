@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: JR Lanteigne <root@dnim.dev>
 // SPDX-FileCopyrightText: Shiroki Satsuki <me@shirok1.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PopoverAnchor } from "@/components/ui/popover";
 import type { BoardLayout, LayoutKey } from "@/lib/layout-loader";
 import { DISABLED_GLYPH, PASSTHRU_GLYPH } from "@/lib/hid-usages";
 import { t } from "@/lib/i18n";
+import { droppedKey, isKeyDrag } from "@/lib/key-drag";
+import type { Assignable } from "@/lib/hid-usages";
 
 export type { BoardLayout, LayoutKey };
 
@@ -77,6 +79,8 @@ interface Props {
   onSelect: (k: LayoutKey, e?: React.MouseEvent) => void;
   /** Further slots drawn as selected, when several keys are picked. */
   picked?: Set<number>;
+  /** A key dragged from the tray landed on a cap. */
+  onDropKey?: (k: LayoutKey, key: Assignable) => void;
 }
 
 function describe(label: string) {
@@ -169,7 +173,9 @@ export default function KeyboardView({
   labelFor,
   onSelect,
   picked,
+  onDropKey,
 }: Props) {
+  const [over, setOver] = useState<number | null>(null);
   // Geometry is enough to draw a key; a matrix slot is only needed to edit
   // it. Keys without one render dimmed and inert so the picture is complete.
   const plainKeys = useMemo(
@@ -210,13 +216,29 @@ export default function KeyboardView({
                 key={`${k.code}-${k.matrixIndex ?? `dead-${i}`}`}
                 disabled={dead}
                 onClick={(e) => onSelect(k, e)}
+                onDragOver={(e) => {
+                  if (!onDropKey || dead || !isKeyDrag(e.dataTransfer)) return;
+                  e.preventDefault();
+                  setOver(k.matrixIndex);
+                }}
+                onDragLeave={() => setOver((o) => (o === k.matrixIndex ? null : o))}
+                onDrop={(e) => {
+                  setOver(null);
+                  const key = droppedKey(e.dataTransfer);
+                  if (!onDropKey || dead || !key) return;
+                  e.preventDefault();
+                  onDropKey(k, key);
+                }}
                 aria-label={describe(label)}
                 title={
                   dead
                     ? `${k.text ?? k.code}: not matched to this board`
                     : `${k.text ?? k.code}: ${describe(label)}`
                 }
-                data-selected={!dead && (selected === k.matrixIndex || !!picked?.has(k.matrixIndex!))}
+                data-selected={
+                  !dead &&
+                  (selected === k.matrixIndex || over === k.matrixIndex || !!picked?.has(k.matrixIndex!))
+                }
                 data-flash={!dead && flash === k.matrixIndex}
                 className={`keycap absolute flex items-center justify-center overflow-hidden rounded-[8%] text-[1.15cqw] font-medium leading-none tracking-tight${dead ? " opacity-40" : ""}`}
                 style={{

@@ -657,5 +657,6 @@
   "Each key shows its rapid trigger press distance, or off. Click a key to edit it alone.": "每個按鍵顯示快速觸發的按下距離，或「關」。點擊按鍵可單獨編輯。",
   "Click a key to give it a kind.": "點擊按鍵為其設定類型。",
   "Redo": "重做",
-  "The keymap changed elsewhere, so there is nothing to undo.": "鍵位已在別處變更，因此沒有可復原的內容。"
+  "The keymap changed elsewhere, so there is nothing to undo.": "鍵位已在別處變更，因此沒有可復原的內容。",
+  "Drag one of these onto a key to assign it.": "將其中一項拖到按鍵上即可指定。"
 }
