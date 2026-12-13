@@ -27,6 +27,7 @@ import { useBoardLayout, type LayoutKey } from "@/lib/layout-loader";
 import { loadSwitchHistory, saveSwitchHistory, switchHistoryKey } from "@/lib/switch-history";
 import { useBoardProfile } from "@/lib/use-profile";
 import KeyboardView from "@/components/KeyboardView";
+import { togglePick, wasdSlots } from "@/lib/selection";
 import Waiting from "@/components/Waiting";
 import {
   getSwitches,
@@ -35,6 +36,7 @@ import {
   setKeyLayer,
   setSwitchesAll,
   setSwitchesGlobal,
+  setSwitchesSome,
   setSwitchKey,
   setSwitchKeys,
   setSwitchPreset,
@@ -490,6 +492,7 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
     setSelected(null);
     setDraftKey(null);
     setAllModel(null);
+    setPicked([]);
   }, [load]);
 
   useEffect(() => {
@@ -547,6 +550,9 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
   const selectedSlotRef = useRef<number | null>(null);
   const cycleRef = useRef({ slot: -1, peak: 0, trough: 0, maxLift: 0 });
   const onSampleRef = useRef<(d: number[]) => void>(() => {});
+  // Several keys picked at once, and the settings about to go to them.
+  const [picked, setPicked] = useState<number[]>([]);
+  const [draftPicked, setDraftPicked] = useState<KeySwitch | null>(null);
   onSampleRef.current = (d) => {
     setDepth(d);
     setPeak((prev) => {
@@ -708,6 +714,48 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
     }
   };
 
+  // Boards that take one record a write have no columns to patch.
+  const canPick = writable && !global && customActive;
+  const several = canPick && picked.length > 1;
+
+  const pickKeys = (slots: number[]) => {
+    setPicked(slots);
+    const first = slots.length ? bySlot.get(slots[0]) : undefined;
+    if (first) setDraftPicked({ ...first, dksActions: [...first.dksActions] });
+  };
+
+  const selectKey = (k: LayoutKey, e?: React.MouseEvent) => {
+    if (canPick && k.matrixIndex !== null && (e?.ctrlKey || e?.metaKey || e?.shiftKey)) {
+      const next = togglePick(picked, selectedSlot, k.matrixIndex);
+      if (picked.length > 1) setPicked(next);
+      else pickKeys(next);
+      // One key left is the ordinary single selection again.
+      if (next.length <= 1) {
+        setPicked([]);
+        setSelected(next.length ? (keysBySlot.get(next[0]) ?? null) : null);
+      } else {
+        setSelected(null);
+      }
+      return;
+    }
+    setPicked([]);
+    setSelected(k);
+  };
+
+  const applyPicked = async () => {
+    if (!draftPicked) return;
+    setBusy(true);
+    try {
+      await setSwitchesSome(draftPicked, picked);
+      await load();
+      toast.success(t("Switch settings written to {n} keys.", { n: picked.length }));
+    } catch (e) {
+      toast.error(t("Write failed: {e}", { e: String(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const layersFor = (kind: number) =>
     kind === KIND_DKS ? [0, 1, 2, 3] : kind === KIND_MOD_TAP ? [0, 1] : kind === KIND_TOGGLE || kind === KIND_TOGGLE_REPEAT ? [0] : [];
 
@@ -840,7 +888,8 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
       )}
       <KeyboardView
         layout={layout}
-        selected={selected?.matrixIndex ?? null}
+        selected={several ? null : (selected?.matrixIndex ?? null)}
+        picked={several ? new Set(picked) : undefined}
         entries={new Map()}
         modified={new Set(customActive ? settings.keys.filter((k) => k.kind !== KIND_PLAIN).map((k) => k.slot) : [])}
         depth={depthMap}
@@ -856,8 +905,35 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
             ? `${s.travel.toFixed(decimals)}${s.rapidTrigger ? " RT" : ""}`
             : (kind?.label() ?? String(s.kind));
         }}
-        onSelect={setSelected}
+        onSelect={selectKey}
       />
+      {canPick && (
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
+          <span>{t("Ctrl or Shift click to pick several keys.")}</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setSelected(null);
+              pickKeys(wasdSlots(layout.keys));
+            }}
+          >
+            {t("Pick WASD")}
+          </Button>
+          {(several || selected) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setPicked([]);
+                setSelected(null);
+              }}
+            >
+              {t("Clear")}
+            </Button>
+          )}
+        </div>
+      )}
       <p className="text-center text-xs text-muted-foreground">
         {live
           ? t("Press keys: each cap shows how far it is pressed, in millimetres.")
@@ -908,7 +984,23 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
             </div>
           </Section>
         )}
-        {customActive && draftKey && selected && (
+        {several && draftPicked && (
+          <Section
+            title={t("{n} keys", { n: picked.length })}
+            hint={t("Written to the picked keys at once. Keys with a kind keep it.")}
+          >
+            <div className="space-y-4">
+              <p className="font-mono text-sm">{picked.map(nameOf).join(" ")}</p>
+              <PlainRows value={draftPicked} ranges={ranges} unit={unit} onChange={setDraftPicked} />
+              <Button size="sm" onClick={applyPicked} disabled={!writable || busy}>
+                {busy
+                  ? t("Writing. Leave the keyboard plugged in.")
+                  : t("Apply to {n} keys", { n: picked.length })}
+              </Button>
+            </div>
+          </Section>
+        )}
+        {!several && customActive && draftKey && selected && (
           <Section title={<span className="font-mono">{selected.text ?? selected.code}</span>}>
             <div className="space-y-4">
               {models.length > 0 && (

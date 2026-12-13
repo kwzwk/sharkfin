@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: JR Lanteigne <root@dnim.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The parts of a config file that take more than one exchange to read or
-//! write back: switch settings and macros. Both backends call these.
+//! Switch and macro exchanges that take more than one report: what a config
+//! file reads and writes back, and writes to a picked set of keys. Both
+//! backends call these.
 
 use crate::ops;
 use crate::protocol::hall::{self, SavedColumn, SavedSwitchProfile, SavedSwitches};
@@ -37,6 +38,57 @@ pub struct SwitchBoard {
     pub key_layers: bool,
 }
 
+async fn read_column<W: Wire>(
+    w: &W,
+    f: hall::Columns,
+    subop: u8,
+) -> Result<SavedColumn, WireError> {
+    let mut raw = Vec::with_capacity(256);
+    for page in 0..f.get_pages(subop) {
+        raw.extend_from_slice(
+            &w.read_raw_page(hall::GET, &f.get_payload(subop, page), Checksum::Bit7)
+                .await?,
+        );
+    }
+    Ok(SavedColumn {
+        subop,
+        values: f.decode(subop, &raw),
+    })
+}
+
+/// The plain settings of `key` on every picked slot, saved to flash once.
+/// Columns that already hold them are not written.
+pub async fn write_selection<W: Wire>(
+    w: &W,
+    f: hall::Columns,
+    slots: &[u8],
+    key: &hall::KeySwitch,
+    pace: Pace,
+) -> Result<(), WireError> {
+    let mut columns = Vec::new();
+    for subop in hall::WRITE_COLUMNS {
+        columns.push(read_column(w, f, subop).await?);
+    }
+    let current = SavedSwitchProfile {
+        profile: 0,
+        columns,
+        dks_actions: vec![0; 4 * f.slots()],
+        preset: None,
+        key_layers: Vec::new(),
+    };
+    let target = hall::with_selection(f, &current, slots, key).map_err(WireError::Protocol)?;
+    let packets = hall::restore_packets(f, &current, &target).map_err(WireError::Protocol)?;
+    if packets.is_empty() {
+        return Ok(());
+    }
+    for p in &packets {
+        w.send(p).await?;
+        w.sleep_ms(pace.page_ms).await;
+    }
+    w.sleep_ms(pace.settle_ms).await;
+    Ok(())
+}
+
 /// One profile's switch settings, from whichever profile the board is on.
 async fn read_profile<W: Wire>(
     w: &W,
@@ -46,17 +98,7 @@ async fn read_profile<W: Wire>(
     let f = board.columns;
     let mut columns = Vec::new();
     for subop in hall::read_columns(board.switch_type) {
-        let mut raw = Vec::with_capacity(256);
-        for page in 0..f.get_pages(subop) {
-            raw.extend_from_slice(
-                &w.read_raw_page(hall::GET, &f.get_payload(subop, page), Checksum::Bit7)
-                    .await?,
-            );
-        }
-        columns.push(SavedColumn {
-            subop,
-            values: f.decode(subop, &raw),
-        });
+        columns.push(read_column(w, f, subop).await?);
     }
     let mut dks_actions = Vec::with_capacity(4 * f.slots());
     for block in 0..4u8 {
@@ -567,6 +609,38 @@ mod tests {
         let saved = block_on(read_switches(&w, board(), false, PACE)).unwrap();
         assert_eq!(saved.profiles.len(), 1);
         assert_eq!(saved.profiles[0].profile, 2);
+    }
+
+    #[test]
+    fn picked_keys_take_the_setting_in_one_save() {
+        let w = Fake::new();
+        w.set(0, hall::TRAVEL, 4, 30);
+        w.set(0, hall::TRAVEL, 5, 30);
+        let key = hall::KeySwitch {
+            slot: 0,
+            kind: 0,
+            rapid_trigger: false,
+            travel: 2.0,
+            lift: 1.8,
+            rt_press: 0.15,
+            rt_lift: 0.15,
+            dead_bottom: 0.3,
+            dks_start: 0.0,
+            dks_actions: [0; 4],
+            mt_time_ms: 0,
+            snap_partner: 255,
+            switch_type: 0,
+        };
+        block_on(write_selection(&w, columns(), &[4, 9], &key, PACE)).unwrap();
+        assert_eq!(w.0.borrow().flash_writes, 1);
+        let saved = block_on(read_switches(&w, board(), false, PACE)).unwrap();
+        let travel = &saved.profiles[0]
+            .columns
+            .iter()
+            .find(|c| c.subop == hall::TRAVEL)
+            .unwrap()
+            .values;
+        assert_eq!((travel[4], travel[5], travel[9]), (200, 30, 200));
     }
 
     #[test]

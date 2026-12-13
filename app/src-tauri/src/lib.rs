@@ -50,6 +50,7 @@ pub fn run() {
             commands::set_switch_key,
             commands::set_switch_keys,
             commands::set_switches_all,
+            commands::set_switches_some,
             commands::get_switch_preset,
             commands::set_switch_preset,
             commands::set_switches_global,

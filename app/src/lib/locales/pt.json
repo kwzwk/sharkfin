@@ -370,5 +370,10 @@
  "Swap them": "Trocar os dois",
  "Swapped for this board.": "Trocado para este teclado.",
  "This keyboard rewrites its whole keymap for each change, so each one takes a few seconds.": "Este teclado regrava todo o mapa de teclas a cada alteração, por isso cada uma leva alguns segundos.",
- "This device did not answer. If it is already connected by cable, collect a bundle to report its USB details. It may use a protocol sharkfin does not support.": "Este dispositivo não respondeu. Se já estiver conectado por cabo, colete um pacote para informar os detalhes USB. Ele pode usar um protocolo que o sharkfin não suporta."
+ "This device did not answer. If it is already connected by cable, collect a bundle to report its USB details. It may use a protocol sharkfin does not support.": "Este dispositivo não respondeu. Se já estiver conectado por cabo, colete um pacote para informar os detalhes USB. Ele pode usar um protocolo que o sharkfin não suporta.",
+  "Ctrl or Shift click to pick several keys.": "Ctrl ou Shift e clique para escolher várias teclas.",
+  "Pick WASD": "Escolher WASD",
+  "Written to the picked keys at once. Keys with a kind keep it.": "Gravado nas teclas escolhidas de uma vez. Teclas com um tipo o mantêm.",
+  "Apply to {n} keys": "Aplicar a {n} teclas",
+  "Switch settings written to {n} keys.": "Ajustes dos switches gravados em {n} teclas."
 }

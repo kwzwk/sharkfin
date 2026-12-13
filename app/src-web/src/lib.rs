@@ -1351,6 +1351,20 @@ pub async fn set_switch_keys(keys_json: String) -> Result<(), JsValue> {
     Ok(())
 }
 
+/// The same plain settings on the picked keys, one flash save.
+#[wasm_bindgen]
+pub async fn set_switches_some(key_json: String, slots: Vec<u8>) -> Result<(), JsValue> {
+    let key: hall::KeySwitch = serde_json::from_str(&key_json).map_err(|e| e.to_string())?;
+    flash_cooldown().await;
+    let _busy = acquire().await;
+    let (t, spec) = get_open(true)?;
+    let f = require_hall_writes(&spec, None)?;
+    backup::write_selection(&*t, f, &slots, &key, BACKUP_PACE)
+        .await
+        .map_err(fail)?;
+    Ok(())
+}
+
 #[wasm_bindgen]
 pub async fn set_switches_all(
     key_json: String,

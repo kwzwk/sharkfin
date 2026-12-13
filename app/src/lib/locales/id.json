@@ -370,5 +370,10 @@
  "Swap them": "Tukar keduanya",
  "Swapped for this board.": "Ditukar untuk keyboard ini.",
  "This keyboard rewrites its whole keymap for each change, so each one takes a few seconds.": "Keyboard ini menulis ulang seluruh peta tombol untuk setiap perubahan, jadi tiap perubahan memakan beberapa detik.",
- "This device did not answer. If it is already connected by cable, collect a bundle to report its USB details. It may use a protocol sharkfin does not support.": "Perangkat ini tidak menjawab. Jika sudah terhubung lewat kabel, kumpulkan bundel untuk melaporkan detail USB-nya. Perangkat mungkin memakai protokol yang belum didukung sharkfin."
+ "This device did not answer. If it is already connected by cable, collect a bundle to report its USB details. It may use a protocol sharkfin does not support.": "Perangkat ini tidak menjawab. Jika sudah terhubung lewat kabel, kumpulkan bundel untuk melaporkan detail USB-nya. Perangkat mungkin memakai protokol yang belum didukung sharkfin.",
+  "Ctrl or Shift click to pick several keys.": "Ctrl atau Shift klik untuk memilih beberapa tombol.",
+  "Pick WASD": "Pilih WASD",
+  "Written to the picked keys at once. Keys with a kind keep it.": "Ditulis ke tombol terpilih sekaligus. Tombol berjenis tetap pada jenisnya.",
+  "Apply to {n} keys": "Terapkan ke {n} tombol",
+  "Switch settings written to {n} keys.": "Pengaturan sakelar ditulis ke {n} tombol."
 }

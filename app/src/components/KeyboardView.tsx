@@ -74,7 +74,9 @@ interface Props {
     onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   };
   labelFor: (k: LayoutKey, entry: number[] | undefined) => string;
-  onSelect: (k: LayoutKey) => void;
+  onSelect: (k: LayoutKey, e?: React.MouseEvent) => void;
+  /** Further slots drawn as selected, when several keys are picked. */
+  picked?: Set<number>;
 }
 
 function describe(label: string) {
@@ -166,6 +168,7 @@ export default function KeyboardView({
   editor,
   labelFor,
   onSelect,
+  picked,
 }: Props) {
   // Geometry is enough to draw a key; a matrix slot is only needed to edit
   // it. Keys without one render dimmed and inert so the picture is complete.
@@ -206,14 +209,14 @@ export default function KeyboardView({
               <button
                 key={`${k.code}-${k.matrixIndex ?? `dead-${i}`}`}
                 disabled={dead}
-                onClick={() => onSelect(k)}
+                onClick={(e) => onSelect(k, e)}
                 aria-label={describe(label)}
                 title={
                   dead
                     ? `${k.text ?? k.code}: not matched to this board`
                     : `${k.text ?? k.code}: ${describe(label)}`
                 }
-                data-selected={!dead && selected === k.matrixIndex}
+                data-selected={!dead && (selected === k.matrixIndex || !!picked?.has(k.matrixIndex!))}
                 data-flash={!dead && flash === k.matrixIndex}
                 className={`keycap absolute flex items-center justify-center overflow-hidden rounded-[8%] text-[1.15cqw] font-medium leading-none tracking-tight${dead ? " opacity-40" : ""}`}
                 style={{

@@ -1360,6 +1360,23 @@ pub fn set_switches_all(
     out
 }
 
+/// The same plain settings on the picked keys, one flash save.
+#[tauri::command(async)]
+pub fn set_switches_some(
+    state: tauri::State<AppState>,
+    key: hall::KeySwitch,
+    slots: Vec<u8>,
+) -> Result<(), String> {
+    let f = require_hall_writes(&state, None)?;
+    flash_cooldown(&state);
+    let out = with_writable(&state, |t, _| {
+        block_on(backup::write_selection(t, f, &slots, &key, BACKUP_PACE))
+    });
+    // Spaced from the end of the batch, not from before it began.
+    stamp_write(&state);
+    out
+}
+
 /// yc500 only: which evaluator table the board is on, 0..2 built in, 3 the
 /// columns. `None` on a board that does not answer `0x9D`.
 #[tauri::command(async)]

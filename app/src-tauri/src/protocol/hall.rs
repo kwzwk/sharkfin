@@ -580,6 +580,40 @@ impl SavedSwitchProfile {
     }
 }
 
+/// `current` with `key`'s plain settings on the picked slots. Each slot
+/// keeps its kind.
+pub fn with_selection(
+    f: Columns,
+    current: &SavedSwitchProfile,
+    slots: &[u8],
+    key: &KeySwitch,
+) -> Result<SavedSwitchProfile, String> {
+    current.check(f)?;
+    if slots.is_empty() || slots.iter().any(|&s| usize::from(s) >= f.slots()) {
+        return Err("pick keys on this board".into());
+    }
+    let mut target = current.clone();
+    for c in &mut target.columns {
+        if !WRITE_COLUMNS.contains(&c.subop) {
+            continue;
+        }
+        for &slot in slots {
+            let v = &mut c.values[usize::from(slot)];
+            *v = if c.subop == MODE {
+                let rt = if key.rapid_trigger {
+                    MODE_RAPID_TRIGGER
+                } else {
+                    0
+                };
+                (*v & 0x7F) | u16::from(rt)
+            } else {
+                key.wire(f, c.subop)
+            };
+        }
+    }
+    Ok(target)
+}
+
 /// The packets that turn `current` into `target`, in order. Only columns and
 /// slots that differ are written, and only the final packet carries the
 /// flag that saves to flash. Empty when nothing differs.
@@ -888,5 +922,41 @@ mod tests {
         assert!(s.matches(Columns::gen2(Some(0x0306))));
         assert!(!s.matches(Columns::gen2(Some(0x0507))));
         assert!(!s.matches(Columns::yc500()));
+    }
+
+    #[test]
+    fn a_selection_changes_only_the_picked_slots_and_keeps_their_kind() {
+        let f = Columns::gen2(Some(0x0306));
+        let mut now = saved(f);
+        set(&mut now, MODE, 2, u16::from(KIND_SNAP));
+        set(&mut now, SNAP_PARTNER, 2, 3);
+        let key = KeySwitch {
+            slot: 0,
+            kind: 0,
+            rapid_trigger: true,
+            travel: 2.0,
+            lift: 1.8,
+            rt_press: 0.15,
+            rt_lift: 0.15,
+            dead_bottom: 0.3,
+            dks_start: 0.0,
+            dks_actions: [0; 4],
+            mt_time_ms: 0,
+            snap_partner: 255,
+            switch_type: 0,
+        };
+        let want = with_selection(f, &now, &[2, 9], &key).unwrap();
+        let col = |p: &SavedSwitchProfile, s| p.column(s).unwrap().to_vec();
+        assert_eq!(
+            col(&want, MODE)[2],
+            u16::from(KIND_SNAP | MODE_RAPID_TRIGGER)
+        );
+        assert_eq!(col(&want, TRAVEL)[9], 200);
+        assert_eq!(col(&want, TRAVEL)[1], 0);
+        assert_eq!(col(&want, SNAP_PARTNER), col(&now, SNAP_PARTNER));
+        let p = restore_packets(f, &now, &want).unwrap();
+        assert_eq!(p.iter().filter(|p| p[4] == 1).count(), 1);
+        assert!(with_selection(f, &now, &[], &key).is_err());
+        assert!(with_selection(f, &now, &[128], &key).is_err());
     }
 }

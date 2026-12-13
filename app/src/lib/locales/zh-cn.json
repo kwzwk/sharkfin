@@ -644,5 +644,10 @@
  "{n}, keyboard left on another profile": "{n}，键盘停在了另一个配置上",
  "{n}, switch and back read back": "{n}，切换和切回都已读回确认",
  "{n}, switch did not read back": "{n}，切换后没有读回结果",
- "This device did not answer. If it is already connected by cable, collect a bundle to report its USB details. It may use a protocol sharkfin does not support.": "此设备没有响应。如果已经通过数据线连接，请收集数据包以报告其 USB 信息。它可能使用 sharkfin 不支持的协议。"
+ "This device did not answer. If it is already connected by cable, collect a bundle to report its USB details. It may use a protocol sharkfin does not support.": "此设备没有响应。如果已经通过数据线连接，请收集数据包以报告其 USB 信息。它可能使用 sharkfin 不支持的协议。",
+  "Ctrl or Shift click to pick several keys.": "按住 Ctrl 或 Shift 点击可选择多个按键。",
+  "Pick WASD": "选择 WASD",
+  "Written to the picked keys at once. Keys with a kind keep it.": "一次写入所选按键。已设类型的按键保持原类型。",
+  "Apply to {n} keys": "应用到 {n} 个按键",
+  "Switch settings written to {n} keys.": "轴体设置已写入 {n} 个按键。"
 }

@@ -64,8 +64,8 @@ read-only until you confirm it. A picture ships built in only when every
 board sharing it agrees.
 
 Boards with magnetic switches get a Switches page: actuation and release
-point, rapid trigger and its sensitivities, dead zone, per key or for the
-whole board, the per-key kinds: dynamic keystroke, mod-tap, toggle and
+point, rapid trigger and its sensitivities, dead zone, per key, for several
+picked keys or for the whole board, the per-key kinds: dynamic keystroke, mod-tap, toggle and
 snap, with the keys they act on, and on boards that take more than one
 switch model, which one is fitted. Written only on boards whose own firmware
 has been read for it, which is the ry5088 lineage and the yc3121 magnetic
