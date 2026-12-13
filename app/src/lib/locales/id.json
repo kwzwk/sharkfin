@@ -403,5 +403,6 @@
   "Media keys": "Tombol media",
   "Z X C for previous, play and next. V B N for mute and volume.": "Z X C untuk sebelumnya, putar, dan berikutnya. V B N untuk bisu dan volume.",
   "Standard keys": "Tombol standar",
-  "The base layer as the board shipped.": "Lapisan dasar seperti bawaan pabrik."
+  "The base layer as the board shipped.": "Lapisan dasar seperti bawaan pabrik.",
+  "This replaced a key that switches profiles. Undo brings it back.": "Ini mengganti tombol pengalih profil. Urungkan untuk mengembalikannya."
 }

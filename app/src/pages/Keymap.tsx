@@ -42,6 +42,9 @@ import { presetsFor, type LayerName, type Preset } from "@/lib/layout-presets";
 import { emptyHistory, historyFor, keepHistory, record, step, type Direction } from "@/lib/key-history";
 import { Banner, PageHeader, Segmented } from "@/components/Page";
 
+/** First byte of an entry that changes the profile. */
+const PROFILE_TAG = 8;
+
 function sliceEntries(matrix: number[]): Map<number, number[]> {
   const m = new Map<number, number[]>();
   for (let slot = 0; slot < 128; slot++) {
@@ -287,6 +290,10 @@ export default function KeymapPage({
         show(preset.keys);
       }
       toast.success(t("{name} is on {where}. {n} keys changed.", { name: t(preset.name), where, n: written }));
+      if (preset.keys.some(([slot]) => before.get(slot)![0] === PROFILE_TAG))
+        toast.warning(t("This replaced a key that switches profiles. Undo brings it back."), {
+          duration: 10000,
+        });
     } catch (e) {
       toast.error(t("Write failed: {e}", { e: String(e) }));
       if (shownKey.current === targetKey) await load(target, lay);

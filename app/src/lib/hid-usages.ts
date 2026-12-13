@@ -217,6 +217,11 @@ export const GROUPS: { name: string; items: Assignable[] }[] = [
       { label: "Profile+", entry: [8, 0, 1, 0] },
       { label: "Profile-", entry: [8, 0, 2, 0] },
       { label: "Profile+ loop", entry: [8, 0, 3, 0] },
+      // Straight to one profile. The vendor table's `profile_exchange`.
+      { label: "Profile 1", entry: [8, 0, 4, 0] },
+      { label: "Profile 2", entry: [8, 0, 4, 1] },
+      { label: "Profile 3", entry: [8, 0, 4, 2] },
+      { label: "Profile 4", entry: [8, 0, 4, 3] },
     ],
   },
   {
