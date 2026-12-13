@@ -96,7 +96,7 @@ board drawn for everyone who owns one.
 
 - **Keys.** Remap any key, on a picture of your board, per profile. Base
   and Fn layers, combos, and the knob (turn left, turn right, press). Writes
-  go to the keyboard immediately.
+  go to the keyboard immediately, with undo and redo.
 - **Lighting.** The board's own effects, 18 on most, with direction options,
   full RGB, brightness and speed. The page shows the effect running on a
   picture of the board, timed from the firmware. Sliders preview as you

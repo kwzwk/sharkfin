@@ -655,5 +655,7 @@
   "Advanced keys in use": "正在使用的高级按键",
   "None yet. Pick a key and give it a kind.": "暂无。选择一个按键并设置类型。",
   "Each key shows its rapid trigger press distance, or off. Click a key to edit it alone.": "每个按键显示快速触发的按下距离，或“关”。点击按键可单独编辑。",
-  "Click a key to give it a kind.": "点击按键为其设置类型。"
+  "Click a key to give it a kind.": "点击按键为其设置类型。",
+  "Redo": "重做",
+  "The keymap changed elsewhere, so there is nothing to undo.": "键位已在别处更改，因此没有可撤销的内容。"
 }

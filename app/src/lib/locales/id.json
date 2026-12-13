@@ -381,5 +381,7 @@
   "Advanced keys in use": "Tombol lanjutan yang dipakai",
   "None yet. Pick a key and give it a kind.": "Belum ada. Pilih tombol dan beri jenis.",
   "Each key shows its rapid trigger press distance, or off. Click a key to edit it alone.": "Tiap tombol menampilkan jarak tekan rapid trigger, atau mati. Klik tombol untuk mengubahnya sendiri.",
-  "Click a key to give it a kind.": "Klik tombol untuk memberinya jenis."
+  "Click a key to give it a kind.": "Klik tombol untuk memberinya jenis.",
+  "Redo": "Ulangi",
+  "The keymap changed elsewhere, so there is nothing to undo.": "Peta tombol berubah di tempat lain, jadi tidak ada yang bisa diurungkan."
 }

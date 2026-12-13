@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { noteWholeLayer } from "@/lib/wholeLayer";
-import { ChevronDown, Pencil, RefreshCw, Send } from "lucide-react";
+import { ChevronDown, Pencil, Redo2, RefreshCw, Send, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import {
@@ -36,6 +36,7 @@ import { DISABLED_GLYPH, PASSTHRU_GLYPH, entryLabel, usageLabel, type Assignable
 import { hasMacKeyActions, keyActionLabel } from "@/lib/key-action";
 import { getSettings, readKeymap, readFnKeymap, setKey, type ConnectedDevice } from "@/lib/backend";
 import Waiting from "@/components/Waiting";
+import { emptyHistory, historyFor, keepHistory, record, step, type Direction } from "@/lib/key-history";
 import { Banner, PageHeader, Segmented } from "@/components/Page";
 
 function sliceEntries(matrix: number[]): Map<number, number[]> {
@@ -86,6 +87,11 @@ export default function KeymapPage({
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<number | null>(null);
   const flashTimer = useRef<number | null>(null);
+  const historyKey = `${device?.deviceId}:${device?.path}:${profile}:${layer}`;
+  const [history, setHistory] = useState(() => historyFor(historyKey));
+  useEffect(() => {
+    setHistory(historyFor(historyKey));
+  }, [historyKey]);
 
   // Some vendor layouts simply leave keys out: Common68_ZAP68, shared by 33
   // boards, has no Right Ctrl. Those keys exist on the board and answer in
@@ -177,29 +183,72 @@ export default function KeymapPage({
     return s;
   }, [entries, defaults]);
 
-  const assign = async (a: Assignable) => {
-    if (!selected || !entries || pending || switching) return;
-    const slot = selected.matrixIndex!;
+  const remember = (next: ReturnType<typeof emptyHistory>) => {
+    keepHistory(historyKey, next);
+    setHistory(next);
+  };
+
+  /** One key to the board, then to the picture. False when it failed. */
+  const write = async (slot: number, entry: number[]) => {
     setBusy(true);
     try {
-      if (await setKey(profile, slot, a.entry, layer === "fn")) noteWholeLayer();
+      if (await setKey(profile, slot, entry as Assignable["entry"], layer === "fn")) noteWholeLayer();
       setEntries((prev) => {
         const next = new Map(prev);
-        next.set(slot, [...a.entry]);
+        next.set(slot, [...entry]);
         return next;
       });
-      rememberRecent(a);
-      // The cap itself says the write landed; the picker closes on it.
-      setSelected(null);
       setFlash(slot);
       if (flashTimer.current) window.clearTimeout(flashTimer.current);
       flashTimer.current = window.setTimeout(() => setFlash(null), 700);
+      return true;
     } catch (e) {
       toast.error(t("Write failed: {e}", { e: String(e) }));
+      return false;
     } finally {
       setBusy(false);
     }
   };
+
+  const assign = async (a: Assignable) => {
+    if (!selected || !entries || pending || switching) return;
+    const slot = selected.matrixIndex!;
+    const before = entries.get(slot) ?? [0, 0, 0, 0];
+    if (!(await write(slot, a.entry))) return;
+    remember(record(history, { slot, before, after: [...a.entry] }));
+    rememberRecent(a);
+    // The cap itself says the write landed; the picker closes on it.
+    setSelected(null);
+  };
+
+  const travel = async (direction: Direction) => {
+    if (!entries || busy || pending || switching) return;
+    const to = step(history, direction, (slot) => entries.get(slot));
+    if (!to) return;
+    if (to === "stale") {
+      remember(emptyHistory());
+      toast(t("The keymap changed elsewhere, so there is nothing to undo."));
+      return;
+    }
+    setSelected(null);
+    if (await write(to.slot, to.entry)) remember(to.next);
+  };
+
+  // Ctrl or Cmd Z, with Shift for redo. Not while typing or picking a key.
+  const travelRef = useRef(travel);
+  travelRef.current = travel;
+  const picking = !!selected || drawing;
+  useEffect(() => {
+    if (picking) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      e.preventDefault();
+      travelRef.current(e.shiftKey ? "redo" : "undo");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [picking]);
 
   const answer = (v: "right" | "wrong") => {
     // "Wrong" pages to the next candidate picture; the verdict only lands
@@ -334,6 +383,22 @@ export default function KeymapPage({
       >
         {!drawing && (
           <>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!history.undo.length || busy || pending || switching}
+              onClick={() => travel("undo")}
+            >
+              <Undo2 className="mr-1 h-3.5 w-3.5" /> {t("Undo")}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!history.redo.length || busy || pending || switching}
+              onClick={() => travel("redo")}
+            >
+              <Redo2 className="mr-1 h-3.5 w-3.5" /> {t("Redo")}
+            </Button>
             <Segmented
               value={layer}
               options={[
