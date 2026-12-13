@@ -384,7 +384,7 @@
   "Click a key to give it a kind.": "Klik tombol untuk memberinya jenis.",
   "Redo": "Ulangi",
   "The keymap changed elsewhere, so there is nothing to undo.": "Peta tombol berubah di tempat lain, jadi tidak ada yang bisa diurungkan.",
-  "Drag one of these onto a key to assign it.": "Seret salah satunya ke tombol untuk memasangnya.",
+  "Drag one of these onto a key to assign it. Drag a key on the board onto another to swap them.": "Seret salah satunya ke tombol untuk memasangnya. Seret tombol di keyboard ke tombol lain untuk menukarnya.",
   "Quick settings": "Pengaturan cepat",
   "Each key shows its actuation point. Click a key to edit it alone.": "Tiap tombol menampilkan titik aktuasinya. Klik tombol untuk mengeditnya sendiri.",
   "Drag a layout onto a profile, or click the layout and then the profile.": "Seret tata letak ke profil, atau klik tata letak lalu profilnya.",

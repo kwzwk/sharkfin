@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dragKey, droppedKey, isKeyDrag } from "./key-drag";
+import { dragCap, dragKey, droppedCap, droppedKey, isCapDrag, isKeyDrag } from "./key-drag";
 
 function transfer(): DataTransfer {
   const items = new Map<string, string>();
@@ -28,5 +28,14 @@ describe("key drag", () => {
     expect(droppedKey(data)).toBeNull();
     data.setData("application/x-sharkfin-key", '{"label":"A","entry":[0,0,999,0]}');
     expect(droppedKey(data)).toBeNull();
+  });
+
+  it("carries a cap's slot, apart from tray keys", () => {
+    const data = transfer();
+    dragCap(data, 0);
+    expect(isCapDrag(data)).toBe(true);
+    expect(isKeyDrag(data)).toBe(false);
+    expect(droppedCap(data)).toBe(0);
+    expect(droppedCap(transfer())).toBeNull();
   });
 });

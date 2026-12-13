@@ -265,6 +265,23 @@ export default function KeymapPage({
     }
   };
 
+  /** Swap two caps. The destination is written first, so a write that fails
+   * half way leaves the moved key on the board. */
+  const moveKey = async (from: number, to: number) => {
+    if (!entries || busy || pending || switching || from === to) return;
+    const a = entries.get(from);
+    const b = entries.get(to);
+    if (!a || !b) return;
+    setSelected(null);
+    if (!(await writeMany([[to, a], [from, b]]))) return;
+    remember(
+      record(history, [
+        { slot: to, before: b, after: a },
+        { slot: from, before: a, after: b },
+      ]),
+    );
+  };
+
   const shownKey = useRef(historyKey);
   shownKey.current = historyKey;
 
@@ -627,6 +644,9 @@ export default function KeymapPage({
             }
             onSelect={setSelected}
             onDropKey={pending ? undefined : (k, key) => assignTo(k.matrixIndex!, key)}
+            onMoveKey={
+              pending || (macMode && hasMacKeyActions(device?.deviceId)) ? undefined : moveKey
+            }
           />
 
           <p className="text-center text-xs text-muted-foreground">

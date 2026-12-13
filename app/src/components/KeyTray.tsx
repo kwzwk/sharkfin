@@ -12,7 +12,7 @@ export default function KeyTray() {
   return (
     <Strip className="space-y-2">
       <p className="text-xs text-muted-foreground">
-        {t("Drag one of these onto a key to assign it.")}
+        {t("Drag one of these onto a key to assign it. Drag a key on the board onto another to swap them.")}
       </p>
       <div className="flex flex-wrap gap-1">
         {GROUPS.map((g) => (

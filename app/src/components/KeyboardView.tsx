@@ -7,7 +7,7 @@ import { PopoverAnchor } from "@/components/ui/popover";
 import type { BoardLayout, LayoutKey } from "@/lib/layout-loader";
 import { DISABLED_GLYPH, PASSTHRU_GLYPH } from "@/lib/hid-usages";
 import { t } from "@/lib/i18n";
-import { droppedKey, isKeyDrag } from "@/lib/key-drag";
+import { dragCap, droppedCap, droppedKey, isCapDrag, isKeyDrag } from "@/lib/key-drag";
 import type { Assignable } from "@/lib/hid-usages";
 
 export type { BoardLayout, LayoutKey };
@@ -81,6 +81,8 @@ interface Props {
   picked?: Set<number>;
   /** A key dragged from the tray landed on a cap. */
   onDropKey?: (k: LayoutKey, key: Assignable) => void;
+  /** One cap was dragged onto another. */
+  onMoveKey?: (from: number, to: number) => void;
 }
 
 function describe(label: string) {
@@ -174,6 +176,7 @@ export default function KeyboardView({
   onSelect,
   picked,
   onDropKey,
+  onMoveKey,
 }: Props) {
   const [over, setOver] = useState<number | null>(null);
   // Geometry is enough to draw a key; a matrix slot is only needed to edit
@@ -216,18 +219,25 @@ export default function KeyboardView({
                 key={`${k.code}-${k.matrixIndex ?? `dead-${i}`}`}
                 disabled={dead}
                 onClick={(e) => onSelect(k, e)}
+                draggable={!!onMoveKey && !dead}
+                onDragStart={(e) => dragCap(e.dataTransfer, k.matrixIndex!)}
                 onDragOver={(e) => {
-                  if (!onDropKey || dead || !isKeyDrag(e.dataTransfer)) return;
+                  const takes =
+                    (onDropKey && isKeyDrag(e.dataTransfer)) ||
+                    (onMoveKey && isCapDrag(e.dataTransfer));
+                  if (dead || !takes) return;
                   e.preventDefault();
                   setOver(k.matrixIndex);
                 }}
                 onDragLeave={() => setOver((o) => (o === k.matrixIndex ? null : o))}
                 onDrop={(e) => {
                   setOver(null);
-                  const key = droppedKey(e.dataTransfer);
-                  if (!onDropKey || dead || !key) return;
+                  if (dead) return;
                   e.preventDefault();
-                  onDropKey(k, key);
+                  const from = droppedCap(e.dataTransfer);
+                  const key = droppedKey(e.dataTransfer);
+                  if (from !== null) onMoveKey?.(from, k.matrixIndex!);
+                  else if (key) onDropKey?.(k, key);
                 }}
                 aria-label={describe(label)}
                 title={

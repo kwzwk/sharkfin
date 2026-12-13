@@ -658,7 +658,7 @@
   "Click a key to give it a kind.": "點擊按鍵為其設定類型。",
   "Redo": "重做",
   "The keymap changed elsewhere, so there is nothing to undo.": "鍵位已在別處變更，因此沒有可復原的內容。",
-  "Drag one of these onto a key to assign it.": "將其中一項拖到按鍵上即可指定。",
+  "Drag one of these onto a key to assign it. Drag a key on the board onto another to swap them.": "將其中一項拖到按鍵上即可指定。將鍵盤上的按鍵拖到另一個按鍵上可互換。",
   "Quick settings": "快速設定",
   "Each key shows its actuation point. Click a key to edit it alone.": "每個按鍵顯示其觸發點。點擊按鍵可單獨編輯。",
   "Drag a layout onto a profile, or click the layout and then the profile.": "將配置拖到設定檔上，或先點擊配置再點擊設定檔。",
