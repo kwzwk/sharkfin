@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use parking_lot::Mutex;
 use serde::Serialize;
 
+use crate::backup;
 use crate::hid::{self, HidError, Link, Transport};
 use crate::ops::{self, check_macro_slot, key_write_packet, need};
 use crate::protocol::hall;
@@ -13,7 +14,10 @@ use crate::protocol::{
     cmd, family_cmds, Checksum, FamilyCmds, KbOptions, LedParam, Macro, SledParam, SleepTimes,
 };
 use crate::registry::{self, DeviceSpec};
-use crate::session::{switch_access, DeviceSettings, OwnerRecord, SavedConfig, SwitchAccess};
+use crate::session::{
+    self, switch_access, DeviceSettings, ImportResult, OwnerRecord, SavedConfig, SwitchAccess,
+    CONFIG_VERSION,
+};
 use crate::wire::block_on;
 
 pub struct AppState {
@@ -1477,8 +1481,45 @@ pub fn write_macro(state: tauri::State<AppState>, slot: u8, data: Macro) -> Resu
     out
 }
 
+const BACKUP_PACE: backup::Pace = backup::Pace {
+    profile_ms: SETTING_GAP.as_millis() as u64,
+    page_ms: FLASH_PAGE_GAP.as_millis() as u64,
+    key_ms: KEY_GAP.as_millis() as u64,
+    settle_ms: FLASH_SETTLE.as_millis() as u64,
+    cooldown_ms: FLASH_COOLDOWN.as_millis() as u64,
+};
+
+/// The open board's switches as a backup sees them, and whether its profiles
+/// may be switched to reach them. `None` when the switches can't be read.
+fn switch_board(state: &tauri::State<AppState>) -> Option<(backup::SwitchBoard, bool)> {
+    let inner = state.inner.lock();
+    let open = inner.open.as_ref()?;
+    let spec = &open.spec;
+    let board = backup::SwitchBoard {
+        fc: family_cmds(&spec.family)?,
+        columns: ops::hall_format(spec, open.revision).ok()?,
+        scaled_profiles: ops::scaled_profiles(spec),
+        profiles: spec.profiles.clamp(1, MAX_PROFILES),
+        switch_type: !spec.switch_types.is_empty(),
+        preset: spec.family == "yc500" && spec.magnetic,
+        key_layers: !spec.bulk_keymap,
+    };
+    let writable = spec.writes_supported() && (!spec.unregistered || inner.unregistered_ok);
+    Some((board, writable))
+}
+
+/// Records the end of a flash batch, so the next one waits from here.
+fn stamp_flash(state: &tauri::State<AppState>) {
+    state.inner.lock().last_flash = Some(Instant::now());
+    stamp_write(state);
+}
+
 #[tauri::command(async)]
-pub fn export_config(state: tauri::State<AppState>, path: String) -> Result<String, String> {
+pub fn export_config(
+    state: tauri::State<AppState>,
+    path: String,
+    paint: Option<Vec<String>>,
+) -> Result<String, String> {
     let spec = {
         let inner = state.inner.lock();
         inner
@@ -1489,7 +1530,7 @@ pub fn export_config(state: tauri::State<AppState>, path: String) -> Result<Stri
     };
     let scaled = ops::scaled_profiles(&spec);
     let wire = led_wire(&state);
-    let cfg = with_open(&state, |t, fc| {
+    let mut cfg = with_open(&state, |t, fc| {
         let fc = need(fc)?;
         let n = spec.profiles.clamp(1, MAX_PROFILES);
         let mut profiles = Vec::new();
@@ -1519,7 +1560,7 @@ pub fn export_config(state: tauri::State<AppState>, path: String) -> Result<Stri
             _ => None,
         };
         Ok(SavedConfig {
-            version: 1,
+            version: CONFIG_VERSION,
             device_id: spec.id,
             family: spec.family.clone(),
             board: spec.label(),
@@ -1534,18 +1575,38 @@ pub fn export_config(state: tauri::State<AppState>, path: String) -> Result<Stri
                 (Some(o), Some((_, get))) => KbOptions::from_reply_expecting(&o, get),
                 _ => None,
             },
+            switches: None,
+            macros: None,
+            paint: None,
         })
     })?;
+    cfg.paint = paint;
+    cfg.macros = Some(with_open(&state, |t, _| block_on(backup::read_macros(t)))?);
+    if let Some((board, writable)) = switch_board(&state) {
+        cfg.switches = Some(if writable && board.profiles > 1 {
+            // Reaching each profile's switches means switching to it.
+            write_gap(&state, SETTING_GAP);
+            let read = with_writable(&state, |t, _| {
+                block_on(backup::read_switches(t, board, true, BACKUP_PACE))
+            });
+            stamp_write(&state);
+            read?
+        } else {
+            with_open(&state, |t, _| {
+                block_on(backup::read_switches(t, board, false, BACKUP_PACE))
+            })?
+        });
+    }
     let json = serde_json::to_string_pretty(&cfg).map_err(err_str)?;
     std::fs::write(&path, json).map_err(err_str)?;
     Ok(format!("saved {} profiles to {path}", cfg.profiles.len()))
 }
 
-/// Applies a saved config: only slots that differ are written, then the
-/// settings and lighting. Refuses configs from a different board model,
-/// slot meanings follow the board's matrix.
+/// Applies a saved config: only what differs is written for keys, macros
+/// and switch settings, then the settings and lighting. Refuses configs from
+/// a different board model, slot meanings follow the board's matrix.
 #[tauri::command(async)]
-pub fn import_config(state: tauri::State<AppState>, path: String) -> Result<String, String> {
+pub fn import_config(state: tauri::State<AppState>, path: String) -> Result<ImportResult, String> {
     let raw = std::fs::read_to_string(&path).map_err(err_str)?;
     let cfg: SavedConfig = serde_json::from_str(&raw).map_err(err_str)?;
     let spec = {
@@ -1566,6 +1627,28 @@ pub fn import_config(state: tauri::State<AppState>, path: String) -> Result<Stri
             spec.id
         ));
     }
+    cfg.check()?;
+    // Switch settings are decided, and checked, before the first write.
+    let mut skipped = None;
+    let switches = match &cfg.switches {
+        None => None,
+        Some(saved) => match (require_hall_writes(&state, None), switch_board(&state)) {
+            (Ok(f), Some((board, _))) if saved.matches(f) => {
+                for p in &saved.profiles {
+                    p.check(f)?;
+                }
+                Some((board, saved))
+            }
+            (Ok(_), _) => {
+                skipped = Some(session::SKIPPED_SCALE.to_string());
+                None
+            }
+            (Err(e), _) => {
+                skipped = Some(session::skipped_switches(&e));
+                None
+            }
+        },
+    };
     let scaled = ops::scaled_profiles(&spec);
     if spec.bulk_keymap {
         flash_cooldown(&state);
@@ -1668,10 +1751,7 @@ pub fn import_config(state: tauri::State<AppState>, path: String) -> Result<Stri
             std::thread::sleep(KEY_GAP);
         }
         t.send(&cfg.led.to_packet_for(wire))?;
-        Ok(format!(
-            "restored {keys_written} keys, settings and lighting from {}",
-            cfg.board
-        ))
+        Ok(keys_written)
     });
     if bulk && !spec.bulk_keymap {
         let mut inner = state.inner.lock();
@@ -1681,7 +1761,33 @@ pub fn import_config(state: tauri::State<AppState>, path: String) -> Result<Stri
     }
     // Spaced from the end of the batch, not from before it began.
     stamp_write(&state);
-    out
+    let keys_written = out?;
+
+    let mut macros_written = 0;
+    if let Some(saved) = &cfg.macros {
+        flash_cooldown(&state);
+        let done = with_writable(&state, |t, fc| {
+            block_on(backup::restore_macros(t, need(fc)?, saved, BACKUP_PACE))
+        });
+        stamp_flash(&state);
+        macros_written = done?;
+    }
+    let mut profiles_written = 0;
+    if let Some((board, saved)) = switches {
+        flash_cooldown(&state);
+        let done = with_writable(&state, |t, _| {
+            block_on(backup::restore_switches(t, board, saved, BACKUP_PACE))
+        });
+        stamp_flash(&state);
+        profiles_written = done?;
+    }
+    Ok(ImportResult::new(
+        &cfg,
+        keys_written,
+        macros_written,
+        profiles_written,
+        skipped,
+    ))
 }
 
 /// Read probes, both families. Unimplemented opcodes echo the previous reply.

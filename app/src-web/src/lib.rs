@@ -6,6 +6,8 @@
 //! numbers as commands.rs, not in the UI.
 #![allow(dead_code)]
 
+#[path = "../../src-tauri/src/backup.rs"]
+mod backup;
 #[path = "../../src-tauri/src/derive.rs"]
 mod derive;
 #[path = "../../src-tauri/src/ops.rs"]
@@ -81,7 +83,7 @@ extern "C" {
 // ---------------------------------------------------------------------------
 // Transport: WebHID feature reports with the same pacing as hid.rs
 use ops::{check_macro_slot, key_write_packet, need, read_matrix};
-use session::{switch_access, OwnerRecord, SavedConfig, SwitchAccess};
+use session::{switch_access, ImportResult, OwnerRecord, SavedConfig, SwitchAccess};
 use wire::{LinkKind as Link, Wire, WireError as HidErr, WireError};
 
 fn js_err_text(e: JsValue) -> String {
@@ -208,6 +210,14 @@ const FLASH_SETTLE_MS: f64 = 2_000.0;
 const KEY_GAP_MS: f64 = 400.0;
 const LIGHT_GAP_MS: f64 = 1000.0;
 const SETTING_GAP_MS: f64 = 1000.0;
+
+const BACKUP_PACE: backup::Pace = backup::Pace {
+    profile_ms: SETTING_GAP_MS as u64,
+    page_ms: FLASH_PAGE_GAP_MS as u64,
+    key_ms: KEY_GAP_MS as u64,
+    settle_ms: FLASH_SETTLE_MS as u64,
+    cooldown_ms: FLASH_COOLDOWN_MS as u64,
+};
 
 pub const STALL_MESSAGE: &str =
     "The keyboard stopped responding. Unplug it, wait ten seconds, and plug it back in.";
@@ -1452,10 +1462,39 @@ pub async fn set_switches_global(key_json: String, all: bool) -> Result<(), JsVa
 // Config files. Identical JSON shape to the desktop's SavedConfig, so files
 // move between the two builds.
 
+/// The open board's switches as a backup sees them, and whether its profiles
+/// may be switched to reach them. `None` when the switches can't be read.
+fn switch_board(spec: &DeviceSpec) -> Option<(backup::SwitchBoard, bool)> {
+    let (revision, unregistered_ok) = STATE.with(|s| {
+        let s = s.borrow();
+        (s.open.as_ref().and_then(|o| o.revision), s.unregistered_ok)
+    });
+    let board = backup::SwitchBoard {
+        fc: family_cmds(&spec.family)?,
+        columns: ops::hall_format(spec, revision).ok()?,
+        scaled_profiles: ops::scaled_profiles(spec),
+        profiles: spec.profiles.clamp(1, 8),
+        switch_type: !spec.switch_types.is_empty(),
+        preset: spec.family == "yc500" && spec.magnetic,
+        key_layers: !spec.bulk_keymap,
+    };
+    let writable = spec.writes_supported() && (!spec.unregistered || unregistered_ok);
+    Some((board, writable))
+}
+
+/// Records the end of a flash batch, so the next one waits from here.
+fn stamp_flash() {
+    STATE.with(|s| s.borrow_mut().last_flash = Some((js_now(), FLASH_COOLDOWN_MS)));
+}
+
 /// Reads everything restorable off the board and returns it as pretty JSON;
 /// the JS side owns turning that into a download.
 #[wasm_bindgen]
-pub async fn export_config() -> Result<JsValue, JsValue> {
+pub async fn export_config(paint_json: Option<String>) -> Result<JsValue, JsValue> {
+    let paint: Option<Vec<String>> = paint_json
+        .map(|p| serde_json::from_str(&p))
+        .transpose()
+        .map_err(|e| e.to_string())?;
     let _busy = acquire().await;
     read_quiet().await;
     let (t, spec) = get_open(false)?;
@@ -1493,8 +1532,8 @@ pub async fn export_config() -> Result<JsValue, JsValue> {
             .and_then(|r| SledParam::from_reply_on(&r, led_wire(&spec).swapped)),
         _ => None,
     };
-    let cfg = SavedConfig {
-        version: 1,
+    let mut cfg = SavedConfig {
+        version: session::CONFIG_VERSION,
         device_id: spec.id,
         family: spec.family.clone(),
         board: spec.label(),
@@ -1509,15 +1548,31 @@ pub async fn export_config() -> Result<JsValue, JsValue> {
             (Some(o), Some((_, get))) => KbOptions::from_reply_expecting(&o, get),
             _ => None,
         },
+        switches: None,
+        macros: None,
+        paint,
     };
+    cfg.macros = Some(backup::read_macros(&*t).await.map_err(fail)?);
+    if let Some((board, writable)) = switch_board(&spec) {
+        // Reaching each profile's switches means switching to it.
+        let can_switch = writable && board.profiles > 1;
+        if can_switch {
+            gap(|s| &mut s.last_cmd, SETTING_GAP_MS).await;
+        }
+        cfg.switches = Some(
+            backup::read_switches(&*t, board, can_switch, BACKUP_PACE)
+                .await
+                .map_err(fail)?,
+        );
+    }
     serde_json::to_string_pretty(&cfg)
         .map(JsValue::from)
         .map_err(|e| JsValue::from(e.to_string()))
 }
 
-/// Applies a saved config from file contents: only slots that differ are
-/// written, then the settings and lighting. Refuses configs from a different
-/// board model.
+/// Applies a saved config from file contents: only what differs is written
+/// for keys, macros and switch settings, then the settings and lighting.
+/// Refuses configs from a different board model.
 #[wasm_bindgen]
 pub async fn import_config(raw: String) -> Result<JsValue, JsValue> {
     let cfg: SavedConfig = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
@@ -1534,6 +1589,30 @@ pub async fn import_config(raw: String) -> Result<JsValue, JsValue> {
         .into());
     }
     let fc = need(family_cmds(&spec.family)).map_err(fail)?;
+    cfg.check()?;
+    // Switch settings are decided, and checked, before the first write.
+    let mut skipped = None;
+    let switches = match &cfg.switches {
+        None => None,
+        Some(saved) => match (require_hall_writes(&spec, None), switch_board(&spec)) {
+            (Ok(f), Some((board, _))) if saved.matches(f) => {
+                for p in &saved.profiles {
+                    p.check(f)?;
+                }
+                Some((board, saved))
+            }
+            (Ok(_), _) => {
+                skipped = Some(session::SKIPPED_SCALE.to_string());
+                None
+            }
+            (Err(e), _) => {
+                skipped = Some(session::skipped_switches(
+                    &e.as_string().unwrap_or_default(),
+                ));
+                None
+            }
+        },
+    };
     if spec.bulk_keymap {
         flash_cooldown().await;
     }
@@ -1658,11 +1737,27 @@ pub async fn import_config(raw: String) -> Result<JsValue, JsValue> {
     t.send(&cfg.led.to_packet_for(led_wire(&spec)))
         .await
         .map_err(fail)?;
-    Ok(format!(
-        "restored {keys_written} keys, settings and lighting from {}",
-        cfg.board
-    )
-    .into())
+    let mut macros_written = 0;
+    if let Some(saved) = &cfg.macros {
+        flash_cooldown().await;
+        let done = backup::restore_macros(&*t, fc, saved, BACKUP_PACE).await;
+        stamp_flash();
+        macros_written = done.map_err(fail)?;
+    }
+    let mut profiles_written = 0;
+    if let Some((board, saved)) = switches {
+        flash_cooldown().await;
+        let done = backup::restore_switches(&*t, board, saved, BACKUP_PACE).await;
+        stamp_flash();
+        profiles_written = done.map_err(fail)?;
+    }
+    to_js(&ImportResult::new(
+        &cfg,
+        keys_written,
+        macros_written,
+        profiles_written,
+        skipped,
+    ))
 }
 
 // ---------------------------------------------------------------------------

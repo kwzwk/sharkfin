@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: JR Lanteigne <root@dnim.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { clearSwitchHistory } from "@/lib/switch-history";
+import { PAINT_SLOTS, loadPattern, storePattern } from "@/lib/paint-store";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
@@ -257,7 +258,8 @@ export default function DevicePage({
     if (!path) return;
     setTransferring(true);
     try {
-      toast.success(await exportConfig(path));
+      const paint = loadPattern(device!.spec.internalName, PAINT_SLOTS);
+      toast.success(await exportConfig(path, paint));
     } catch (e) {
       toast.error(t("Export failed: {e}", { e: String(e) }));
     } finally {
@@ -273,7 +275,9 @@ export default function DevicePage({
     if (typeof path !== "string") return;
     setTransferring(true);
     try {
-      toast.success(await importConfig(path));
+      const { message, paint } = await importConfig(path);
+      if (paint?.length === PAINT_SLOTS) storePattern(device!.spec.internalName, paint);
+      toast.success(message);
       load();
     } catch (e) {
       toast.error(t("Import failed: {e}", { e: String(e) }));
@@ -507,7 +511,7 @@ export default function DevicePage({
       <Section title={t("Backup")}>
         <div className="flex items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground">
-            {t("Keymaps for every profile and layer, lighting and settings, as one file. Per-key paint patterns live in the Paint tab, because the firmware can't report those back.")}
+            {t("Keymaps, macros, actuation settings, lighting, settings and your paint pattern, as one file.")}
           </p>
           <div className="flex shrink-0 gap-2">
             <Button size="sm" variant="ghost" disabled={transferring} onClick={doExport}>

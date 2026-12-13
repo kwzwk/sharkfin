@@ -83,7 +83,7 @@
  "It writes one rule file and reloads udev. Nothing else.": "它只會寫入一個規則檔案並重新載入 udev，不做其他修改。",
  "Key shadow": "按鍵拖影",
  "Keyboard asleep": "鍵盤休眠中",
- "Keymaps for every profile and layer, lighting and settings, as one file. Per-key paint patterns live in the Paint tab, because the firmware can't report those back.": "把所有設定檔和各層的鍵位、燈光、設定打包成一個檔案。逐鍵上色的圖案不包含在內，請在「上色」頁單獨儲存，因為韌體無法回傳這些資料。",
+ "Keymaps, macros, actuation settings, lighting, settings and your paint pattern, as one file.": "鍵位、巨集、觸發設定、燈光、設定和你的塗色圖案，儲存在一個檔案中。",
  "Keys": "按鍵",
  "Knob · press": "旋鈕 · 按下",
  "Knob · rotate left": "旋鈕 · 左轉",

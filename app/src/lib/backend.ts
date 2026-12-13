@@ -332,7 +332,15 @@ export const writeMacro = (slot: number, data: Macro) =>
  * the open board is used. */
 export const contributionBundle = (path?: string) =>
   invoke<string>("contribution_bundle", { path });
-export const exportConfig = (path: string) =>
-  invoke<string>("export_config", { path });
+/** `paint` is the app's own copy of the per-key pattern, saved with the rest. */
+export const exportConfig = (path: string, paint: string[] | null) =>
+  invoke<string>("export_config", { path, paint });
+
+export interface ImportResult {
+  message: string;
+  /** The pattern from the file. It is not sent to the board. */
+  paint: string[] | null;
+}
+
 export const importConfig = (path: string) =>
-  invoke<string>("import_config", { path });
+  invoke<ImportResult>("import_config", { path });

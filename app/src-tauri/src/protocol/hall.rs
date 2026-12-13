@@ -484,6 +484,156 @@ pub fn assemble(f: Columns, columns: &[(u8, Vec<u16>)], dks_all: &[u8]) -> Switc
     }
 }
 
+/// Columns a backup may write as bulk pages, the ones a write to every key
+/// already uses, mode first.
+const RESTORE_BULK: [u8; 7] = [
+    MODE,
+    TRAVEL,
+    LIFT,
+    RT_PRESS,
+    RT_LIFT,
+    DEAD_BOTTOM,
+    SWITCH_TYPE,
+];
+
+/// Columns a backup writes one slot at a time, as a single-key write does.
+const RESTORE_SINGLE: [u8; 3] = [DKS_START, MT_TIME, SNAP_PARTNER];
+
+/// One column of raw counts, one value a slot.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SavedColumn {
+    pub subop: u8,
+    pub values: Vec<u16>,
+}
+
+/// One profile's switch settings as the board holds them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedSwitchProfile {
+    pub profile: u8,
+    pub columns: Vec<SavedColumn>,
+    /// Dynamic keystroke actions: four blocks of one byte a slot.
+    pub dks_actions: Vec<u8>,
+    /// yc500 only: the preset the board was on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<u8>,
+    /// Keymap sub-layers 1..3, 512 bytes each: what dynamic keystroke,
+    /// mod-tap and toggle keys send.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub key_layers: Vec<Vec<u8>>,
+}
+
+/// Switch settings in a config file. Counts mean nothing without the column
+/// format and the size of one count, so both are kept.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedSwitches {
+    pub format: Format,
+    pub unit_mm: f64,
+    pub profiles: Vec<SavedSwitchProfile>,
+}
+
+impl SavedSwitches {
+    pub fn matches(&self, f: Columns) -> bool {
+        self.format == f.format && (self.unit_mm - f.unit_mm).abs() < 1e-9
+    }
+}
+
+impl SavedSwitchProfile {
+    fn column(&self, subop: u8) -> Option<&[u16]> {
+        self.columns
+            .iter()
+            .find(|c| c.subop == subop)
+            .map(|c| c.values.as_slice())
+    }
+
+    /// Whether every column is the right length and every value fits. A
+    /// config file can be edited by hand, and a long column would run into
+    /// the next one.
+    pub fn check(&self, f: Columns) -> Result<(), String> {
+        for c in &self.columns {
+            if c.values.len() != f.slots() {
+                return Err(format!("switch column {} has the wrong length", c.subop));
+            }
+            if !f.wide(c.subop) && c.values.iter().any(|&v| v > 255) {
+                return Err(format!("switch column {} has a value over 255", c.subop));
+            }
+        }
+        if !self.key_layers.is_empty()
+            && (self.key_layers.len() != 3 || self.key_layers.iter().any(|l| l.len() != 512))
+        {
+            return Err("extra key layers have the wrong size".into());
+        }
+        if self.dks_actions.len() != 4 * f.slots() {
+            return Err("dynamic keystroke actions have the wrong length".into());
+        }
+        if let (Some(modes), Some(partners)) = (self.column(MODE), self.column(SNAP_PARTNER)) {
+            let stray = modes
+                .iter()
+                .zip(partners)
+                .any(|(&m, &p)| m & 0x7F == u16::from(KIND_SNAP) && usize::from(p) >= f.slots());
+            if stray {
+                return Err("snap partner out of range".into());
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The packets that turn `current` into `target`, in order. Only columns and
+/// slots that differ are written, and only the final packet carries the
+/// flag that saves to flash. Empty when nothing differs.
+pub fn restore_packets(
+    f: Columns,
+    current: &SavedSwitchProfile,
+    target: &SavedSwitchProfile,
+) -> Result<Vec<[u8; REPORT_LEN]>, String> {
+    current.check(f)?;
+    target.check(f)?;
+    enum Op<'a> {
+        Bulk(u8, &'a [u16]),
+        One(u8, u8, u16),
+        Actions(u8, [u8; 4]),
+    }
+    let mut ops = Vec::new();
+    for subop in RESTORE_BULK {
+        if let (Some(now), Some(want)) = (current.column(subop), target.column(subop)) {
+            if now != want {
+                ops.push(Op::Bulk(subop, want));
+            }
+        }
+    }
+    for subop in RESTORE_SINGLE {
+        if let (Some(now), Some(want)) = (current.column(subop), target.column(subop)) {
+            for (slot, (a, b)) in now.iter().zip(want).enumerate() {
+                if a != b {
+                    ops.push(Op::One(subop, slot as u8, *b));
+                }
+            }
+        }
+    }
+    let n = f.slots();
+    for slot in 0..n {
+        let pick = |p: &SavedSwitchProfile| -> [u8; 4] {
+            std::array::from_fn(|i| p.dks_actions[i * n + slot])
+        };
+        if pick(current) != pick(target) {
+            ops.push(Op::Actions(slot as u8, pick(target)));
+        }
+    }
+    let count = ops.len();
+    let mut out = Vec::new();
+    for (i, op) in ops.into_iter().enumerate() {
+        let last = i + 1 == count;
+        match op {
+            Op::Bulk(subop, values) => out.extend(f.set_all(subop, values, last)),
+            Op::One(subop, slot, value) => out.extend(f.set_one(subop, slot, last, value)),
+            Op::Actions(slot, actions) => out.extend(f.set_dks_actions(slot, last, actions)),
+        }
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -659,5 +809,84 @@ mod tests {
         assert_eq!(s.keys.len(), 126);
         assert_eq!(s.keys[1].dks_actions[3], 9);
         assert_eq!(s.unit_mm, 0.1);
+    }
+
+    fn saved(f: Columns) -> SavedSwitchProfile {
+        SavedSwitchProfile {
+            profile: 0,
+            columns: read_columns(false)
+                .into_iter()
+                .map(|subop| SavedColumn {
+                    subop,
+                    values: vec![0; f.slots()],
+                })
+                .collect(),
+            dks_actions: vec![0; 4 * f.slots()],
+            preset: None,
+            key_layers: Vec::new(),
+        }
+    }
+
+    fn set(p: &mut SavedSwitchProfile, subop: u8, slot: usize, v: u16) {
+        p.columns
+            .iter_mut()
+            .find(|c| c.subop == subop)
+            .unwrap()
+            .values[slot] = v;
+    }
+
+    #[test]
+    fn restore_writes_nothing_when_nothing_differs() {
+        let f = Columns::gen2(Some(0x0306));
+        assert!(restore_packets(f, &saved(f), &saved(f)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn restore_saves_to_flash_once_on_the_final_packet() {
+        let f = Columns::gen2(Some(0x0306));
+        let now = saved(f);
+        let mut want = saved(f);
+        set(&mut want, TRAVEL, 3, 200);
+        set(&mut want, SNAP_PARTNER, 4, 9);
+        want.dks_actions[128 + 7] = 5;
+        let p = restore_packets(f, &now, &want).unwrap();
+        // Five bulk pages of travel, one slot of partner, one of actions.
+        assert_eq!(p.len(), 7);
+        assert!(p[..6].iter().all(|p| p[4] == 0));
+        assert_eq!(p[6][4], 1);
+        assert_eq!(&p[0][..3], &[SET, TRAVEL, 1]);
+        assert_eq!(&p[5][..4], &[SET, SNAP_PARTNER, 0, 4]);
+        assert_eq!(&p[6][..4], &[SET, DKS_ACTIONS, 0, 7]);
+        assert_eq!(&p[6][8..12], &[0, 5, 0, 0]);
+    }
+
+    #[test]
+    fn restore_refuses_a_column_that_would_overrun() {
+        let f = Columns::gen2(Some(0x0306));
+        let mut want = saved(f);
+        want.columns[1].values.push(0);
+        assert!(restore_packets(f, &saved(f), &want).is_err());
+        let mut want = saved(f);
+        set(&mut want, MODE, 0, 256);
+        assert!(restore_packets(f, &saved(f), &want).is_err());
+        let mut want = saved(f);
+        set(&mut want, MODE, 0, u16::from(KIND_SNAP));
+        set(&mut want, SNAP_PARTNER, 0, 200);
+        assert!(restore_packets(f, &saved(f), &want).is_err());
+        let mut want = saved(f);
+        want.dks_actions.pop();
+        assert!(restore_packets(f, &saved(f), &want).is_err());
+    }
+
+    #[test]
+    fn saved_counts_only_fit_the_scale_they_were_read_at() {
+        let s = SavedSwitches {
+            format: Format::Gen2,
+            unit_mm: 0.01,
+            profiles: Vec::new(),
+        };
+        assert!(s.matches(Columns::gen2(Some(0x0306))));
+        assert!(!s.matches(Columns::gen2(Some(0x0507))));
+        assert!(!s.matches(Columns::yc500()));
     }
 }

@@ -83,7 +83,7 @@
  "It writes one rule file and reloads udev. Nothing else.": "Perintah ini menulis satu file rule dan memuat ulang udev. Tidak ada yang lain.",
  "Key shadow": "Bayangan tombol",
  "Keyboard asleep": "Keyboard tidur",
- "Keymaps for every profile and layer, lighting and settings, as one file. Per-key paint patterns live in the Paint tab, because the firmware can't report those back.": "Keymap untuk semua profil dan layer, pencahayaan, dan pengaturan, dalam satu file. Pola cat per tombol ada di tab Cat, karena firmware tidak bisa melaporkannya kembali.",
+ "Keymaps, macros, actuation settings, lighting, settings and your paint pattern, as one file.": "Peta tombol, makro, pengaturan aktuasi, pencahayaan, pengaturan, dan pola cat Anda, dalam satu berkas.",
  "Keys": "Tombol",
  "Knob · press": "Knob · tekan",
  "Knob · rotate left": "Knob · putar kiri",

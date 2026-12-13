@@ -18,8 +18,9 @@ import { t } from "@/lib/i18n";
 import { PageHeader, Strip } from "@/components/Page";
 import { useBoardLayout, type LayoutKey } from "@/lib/layout-loader";
 import { writePerKey, type ConnectedDevice } from "@/lib/backend";
+import { PAINT_SLOTS, loadPattern, storePattern } from "@/lib/paint-store";
 
-const SLOTS = 128;
+const SLOTS = PAINT_SLOTS;
 const PALETTE = [
   "#ff0000",
   "#ff6a00",
@@ -34,30 +35,9 @@ const PALETTE = [
 ];
 const MAX_SWATCHES = 10;
 
-const STORE = "sharkfin.perkey";
 const SWATCH_STORE = "sharkfin.perkey.swatches";
 const PATTERNS_STORE = "sharkfin.patterns";
 const MAX_PATTERNS = 6;
-
-// One working pattern per board, so switching keyboards switches canvases.
-// "default" is the bucket used before a board is connected; it doubles as
-// the pre-0.3.3 store, so an existing pattern carries over.
-function patternStore(board: string): string {
-  return board === "default" ? STORE : `${STORE}.${board}`;
-}
-
-function loadPattern(board: string): string[] | null {
-  try {
-    const raw = localStorage.getItem(patternStore(board));
-    if (raw) {
-      const p = JSON.parse(raw);
-      if (Array.isArray(p) && p.length === SLOTS) return p;
-    }
-  } catch {
-    // fall through
-  }
-  return null;
-}
 
 type PatternBook = Record<string, string[][]>;
 
@@ -135,7 +115,10 @@ export default function PaintPage({ device }: { device: ConnectedDevice | null }
   );
   const boardKey = device?.spec.internalName ?? "default";
   const [pattern, setPattern] = useState<string[]>(
-    () => loadPattern(boardKey) ?? loadPattern("default") ?? Array(SLOTS).fill("#000000"),
+    () =>
+      loadPattern(boardKey, SLOTS) ??
+      loadPattern("default", SLOTS) ??
+      Array(SLOTS).fill("#000000"),
   );
   const [book, setBook] = useState<PatternBook>(loadBook);
   const [swatches, setSwatches] = useState<string[]>(loadSwatches);
@@ -152,7 +135,7 @@ export default function PaintPage({ device }: { device: ConnectedDevice | null }
   useEffect(() => {
     if (board.current === boardKey) return;
     board.current = boardKey;
-    const stored = loadPattern(boardKey);
+    const stored = loadPattern(boardKey, SLOTS);
     if (stored) {
       history.current = [];
       setPattern(stored);
@@ -161,7 +144,7 @@ export default function PaintPage({ device }: { device: ConnectedDevice | null }
 
   useEffect(() => {
     if (board.current !== boardKey) return;
-    localStorage.setItem(patternStore(boardKey), JSON.stringify(pattern));
+    storePattern(boardKey, pattern);
   }, [pattern, boardKey]);
 
   useEffect(() => {

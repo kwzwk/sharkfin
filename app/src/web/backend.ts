@@ -524,18 +524,26 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export const exportConfig = (path: string): Promise<string> =>
+export const exportConfig = (path: string, paint: string[] | null): Promise<string> =>
   withCore(async () => {
-    const json = (await core.export_config()) as string;
+    const json = (await core.export_config(
+      paint ? JSON.stringify(paint) : undefined,
+    )) as string;
     const name = path.split(/[\\/]/).pop() || "sharkfin-config.json";
     download(name, json);
     const profiles = (JSON.parse(json) as { profiles: unknown[] }).profiles.length;
     return `saved ${profiles} profiles to ${name}`;
   });
 
-export const importConfig = (_path: string): Promise<string> =>
+export interface ImportResult {
+  message: string;
+  /** The pattern from the file. It is not sent to the board. */
+  paint: string[] | null;
+}
+
+export const importConfig = (_path: string): Promise<ImportResult> =>
   withCore(async () => {
     const raw = takePicked();
     if (raw === null) throw "no file was picked";
-    return (await core.import_config(raw)) as string;
+    return JSON.parse((await core.import_config(raw)) as string) as ImportResult;
   });

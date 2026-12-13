@@ -83,7 +83,7 @@
  "It writes one rule file and reloads udev. Nothing else.": "Grava um arquivo de regra e recarrega o udev. Nada mais.",
  "Key shadow": "Sombra de tecla",
  "Keyboard asleep": "Teclado dormindo",
- "Keymaps for every profile and layer, lighting and settings, as one file. Per-key paint patterns live in the Paint tab, because the firmware can't report those back.": "Mapas de teclas de cada perfil e camada, iluminação e configurações, em um único arquivo. Os padrões de pintura por tecla ficam na aba Pintura, porque o firmware não consegue informá-los de volta.",
+ "Keymaps, macros, actuation settings, lighting, settings and your paint pattern, as one file.": "Mapas de teclas, macros, ajustes de acionamento, iluminação, configurações e seu padrão de pintura, em um único arquivo.",
  "Keys": "Teclas",
  "Knob · press": "Knob · pressionar",
  "Knob · rotate left": "Knob · girar à esquerda",

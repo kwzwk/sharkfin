@@ -10,7 +10,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::protocol::{KbOptions, LedParam, LedWire, SledParam, SleepTimes, REPORT_LEN};
+use crate::protocol::hall::SavedSwitches;
+use crate::protocol::{
+    KbOptions, LedParam, LedWire, SledParam, SleepTimes, MACRO_BYTES, REPORT_LEN,
+};
 use crate::registry::DeviceSpec;
 
 /// Rules live on `DeviceSpec`. Both frontends.
@@ -77,8 +80,12 @@ pub struct DeviceSettings {
     pub side_light: Option<SledParam>,
 }
 
-/// Everything sharkfin can read back from a board, as one restorable file.
-/// Per-key colour is absent by necessity: the firmware never reports it.
+/// The config file version this build writes. Version 2 added switch
+/// settings, macros and the paint pattern.
+pub const CONFIG_VERSION: u8 = 2;
+
+/// Everything sharkfin can restore, as one file. Per-key colour can't be
+/// read off the board, so `paint` is the copy the app keeps.
 #[derive(Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedConfig {
@@ -93,6 +100,92 @@ pub struct SavedConfig {
     pub debounce: u8,
     pub sleep: SleepTimes,
     pub options: Option<KbOptions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub switches: Option<SavedSwitches>,
+    /// Every macro slot as the board stores it, in slot order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub macros: Option<Vec<Vec<u8>>>,
+    /// The Paint tab's pattern, one "#rrggbb" a slot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paint: Option<Vec<String>>,
+}
+
+impl SavedConfig {
+    /// Everything that can be refused is refused here, before the first
+    /// write.
+    pub fn check(&self) -> Result<(), String> {
+        if self.version > CONFIG_VERSION {
+            return Err("this file was saved by a newer version of sharkfin".into());
+        }
+        for (p, layer) in self.profiles.iter().chain(&self.fn_layers).enumerate() {
+            if layer.len() != 512 {
+                return Err(format!(
+                    "layer {p} in the file is {} bytes, expected 512",
+                    layer.len()
+                ));
+            }
+        }
+        if self.macros.iter().flatten().any(|m| m.len() != MACRO_BYTES) {
+            return Err("a macro in the file has the wrong length".into());
+        }
+        let colour = |c: &String| {
+            c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())
+        };
+        if !self.paint.iter().flatten().all(colour) {
+            return Err("the paint pattern in the file is not a list of colours".into());
+        }
+        Ok(())
+    }
+}
+
+/// What a restore did, plus the paint pattern for the app to keep. The
+/// pattern is not sent to the board.
+#[derive(Serialize)]
+pub struct ImportResult {
+    pub message: String,
+    pub paint: Option<Vec<String>>,
+}
+
+pub const SKIPPED_SCALE: &str =
+    "Switch settings were skipped: the file's travel scale differs from this firmware's.";
+
+pub fn skipped_switches(why: &str) -> String {
+    format!("Switch settings were skipped: {why}.")
+}
+
+impl ImportResult {
+    /// The same words from both backends.
+    pub fn new(
+        cfg: &SavedConfig,
+        keys: usize,
+        macros: usize,
+        switch_profiles: usize,
+        skipped: Option<String>,
+    ) -> Self {
+        let mut message = format!(
+            "Restored {keys} keys, settings and lighting from {}.",
+            cfg.board
+        );
+        if macros > 0 {
+            message.push_str(&format!(" Macros restored: {macros}."));
+        }
+        if switch_profiles > 0 {
+            message.push_str(&format!(
+                " Profiles with switch settings restored: {switch_profiles}."
+            ));
+        }
+        if let Some(note) = skipped {
+            message.push(' ');
+            message.push_str(&note);
+        }
+        if cfg.paint.is_some() {
+            message.push_str(" The paint pattern is in the Paint tab.");
+        }
+        ImportResult {
+            message,
+            paint: cfg.paint.clone(),
+        }
+    }
 }
 
 /// Whether the switch columns may be written, and why.

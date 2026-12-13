@@ -108,7 +108,8 @@ board drawn for everyone who owns one.
 - **Macros.** Record key and mouse sequences with per-event delays into the
   50 onboard slots, then bind a key to one: repeat, toggle, or while-held.
 - **Profiles.** Stored on the board. Most boards have four, some three or two.
-- **Backup.** Export everything to a file and restore it later.
+- **Backup.** Save keymaps, macros, actuation settings, lighting and your
+  paint pattern to one file, and restore it later.
 - **Device.** Debounce, Windows-key lock, WASD/arrow swap, backlight off,
   host-OS auto-detect, sleep timeouts, factory reset, and the display's
   clock on boards that have one.
