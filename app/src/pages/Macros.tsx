@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: JR Lanteigne <root@dnim.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useProfileNames } from "@/lib/profile-names";
 import { toast } from "sonner";
 import { noteWholeLayer } from "@/lib/wholeLayer";
 import { Circle, MousePointer2, Send, Square, Trash2, X } from "lucide-react";
@@ -75,6 +76,7 @@ export default function MacrosPage({ device }: { device: ConnectedDevice | null 
   const { layout, resolving, pending } = useBoardLayout(device);
   const { profile, count: profileCount, select: selectProfile, switching } =
     useBoardProfile(device);
+  const profileNames = useProfileNames(device?.spec.id);
   const [slot, setSlot] = useState(0);
   const [events, setEvents] = useState<MacroEvent[]>([]);
   const [repeat, setRepeat] = useState(1);
@@ -431,13 +433,13 @@ export default function MacrosPage({ device }: { device: ConnectedDevice | null 
             </Select>
             {profileCount > 1 && (
               <Select value={String(profile)} onValueChange={(v) => selectProfile(Number(v))}>
-                <SelectTrigger size="sm" className="w-28">
+                <SelectTrigger size="sm" className="w-36">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {Array.from({ length: profileCount }, (_, i) => i).map((p) => (
                     <SelectItem key={p} value={String(p)}>
-                      {t("Profile {n}", { n: p + 1 })}
+                      {profileNames.label(p)}
                     </SelectItem>
                   ))}
                 </SelectContent>

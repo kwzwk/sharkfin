@@ -37,6 +37,8 @@ import { hasMacKeyActions, keyActionLabel } from "@/lib/key-action";
 import { getSettings, readKeymap, readFnKeymap, setKey, setKeys, type ConnectedDevice } from "@/lib/backend";
 import Waiting from "@/components/Waiting";
 import KeyTray from "@/components/KeyTray";
+import ProfileName from "@/components/ProfileName";
+import { useProfileNames } from "@/lib/profile-names";
 import LayoutPresets from "@/components/LayoutPresets";
 import { presetsFor, type LayerName, type Preset } from "@/lib/layout-presets";
 import { emptyHistory, historyFor, keepHistory, record, step, type Direction } from "@/lib/key-history";
@@ -63,6 +65,7 @@ export default function KeymapPage({
   const connected = !!device;
   const { profile, count: profileCount, select: selectProfile, switching } =
     useBoardProfile(device);
+  const profileNames = useProfileNames(device?.spec.id);
   const {
     layout,
     resolving,
@@ -289,7 +292,7 @@ export default function KeymapPage({
   const applyPreset = async (preset: Preset, target: number, lay: LayerName) => {
     if (busy || pending || switching) return;
     const targetKey = `${device?.deviceId}:${device?.path}:${target}:${lay}`;
-    const where = `${t("Profile {n}", { n: target + 1 })}, ${lay === "fn" ? t("Fn layer") : t("Base")}`;
+    const where = `${profileNames.label(target)}, ${lay === "fn" ? t("Fn layer") : t("Base")}`;
     setBusy(true);
     setSelected(null);
     try {
@@ -494,17 +497,25 @@ export default function KeymapPage({
             />
             {profileCount > 1 && (
               <Select value={String(profile)} onValueChange={(v) => selectProfile(Number(v))}>
-                <SelectTrigger size="sm" className="w-28">
+                <SelectTrigger size="sm" className="w-36">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {Array.from({ length: profileCount }, (_, i) => i).map((p) => (
                     <SelectItem key={p} value={String(p)}>
-                      {t("Profile {n}", { n: p + 1 })}
+                      {profileNames.label(p)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+            )}
+            {profileCount > 1 && (
+              <ProfileName
+                key={profile}
+                name={profileNames.names[profile] ?? ""}
+                placeholder={t("Profile {n}", { n: profile + 1 })}
+                onRename={(name) => profileNames.rename(profile, name)}
+              />
             )}
             {!pending && (
               <DropdownMenu>
@@ -703,6 +714,7 @@ export default function KeymapPage({
               <LayoutPresets
                 presets={presetsFor(layout)}
                 profiles={profileCount}
+                profileLabel={profileNames.label}
                 disabled={busy || switching || !entries}
                 onApply={applyPreset}
               />

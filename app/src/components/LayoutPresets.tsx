@@ -11,11 +11,12 @@ const TYPE = "application/x-sharkfin-preset";
 interface Props {
   presets: Preset[];
   profiles: number;
+  profileLabel: (profile: number) => string;
   disabled: boolean;
   onApply: (preset: Preset, profile: number, layer: LayerName) => void;
 }
 
-export default function LayoutPresets({ presets, profiles, disabled, onApply }: Props) {
+export default function LayoutPresets({ presets, profiles, profileLabel, disabled, onApply }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -86,7 +87,7 @@ export default function LayoutPresets({ presets, profiles, disabled, onApply }: 
                   }}
                   className={`rounded-md border border-dashed px-3 py-2 text-xs ${over === id ? "border-ring bg-accent" : ""} ${fits ? "" : "opacity-50"}`}
                 >
-                  {t("Profile {n}", { n: profile + 1 })} · {layer === "fn" ? t("Fn layer") : t("Base")}
+                  {profileLabel(profile)} · {layer === "fn" ? t("Fn layer") : t("Base")}
                 </button>
               );
             })}

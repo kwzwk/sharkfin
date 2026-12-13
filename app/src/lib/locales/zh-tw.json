@@ -678,5 +678,6 @@
   "Z X C for previous, play and next. V B N for mute and volume.": "Z X C 為上一首、播放和下一首。V B N 為靜音和音量。",
   "Standard keys": "標準按鍵",
   "The base layer as the board shipped.": "恢復出廠時的基本層。",
-  "This replaced a key that switches profiles. Undo brings it back.": "這取代了一個切換設定檔的按鍵。復原即可找回。"
+  "This replaced a key that switches profiles. Undo brings it back.": "這取代了一個切換設定檔的按鍵。復原即可找回。",
+  "Rename profile": "重新命名設定檔"
 }

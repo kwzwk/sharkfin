@@ -404,5 +404,6 @@
   "Z X C for previous, play and next. V B N for mute and volume.": "Z X C para anterior, reproduzir e próxima. V B N para mudo e volume.",
   "Standard keys": "Teclas padrão",
   "The base layer as the board shipped.": "A camada base como veio de fábrica.",
-  "This replaced a key that switches profiles. Undo brings it back.": "Isto substituiu uma tecla que troca de perfil. Desfazer a traz de volta."
+  "This replaced a key that switches profiles. Undo brings it back.": "Isto substituiu uma tecla que troca de perfil. Desfazer a traz de volta.",
+  "Rename profile": "Renomear perfil"
 }

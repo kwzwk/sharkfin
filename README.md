@@ -97,7 +97,7 @@ board drawn for everyone who owns one.
 - **Keys.** Remap any key, on a picture of your board, per profile. Base
   and Fn layers, combos, and the knob (turn left, turn right, press). Writes
   go to the keyboard immediately, with undo and redo. Drag a key from the list
-  onto the picture to assign it, or drag one cap onto another to swap them. Ready-made layouts (Colemak, Dvorak, arrows
+  onto the picture to assign it, or drag one cap onto another to swap them. Profiles can be named, and the names stay on your computer. Ready-made layouts (Colemak, Dvorak, arrows
   and F-keys under Fn, media keys and more) drop onto any profile's base or
   Fn layer.
 - **Lighting.** The board's own effects, 18 on most, with direction options,
