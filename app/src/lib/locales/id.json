@@ -384,5 +384,7 @@
   "Click a key to give it a kind.": "Klik tombol untuk memberinya jenis.",
   "Redo": "Ulangi",
   "The keymap changed elsewhere, so there is nothing to undo.": "Peta tombol berubah di tempat lain, jadi tidak ada yang bisa diurungkan.",
-  "Drag one of these onto a key to assign it.": "Seret salah satunya ke tombol untuk memasangnya."
+  "Drag one of these onto a key to assign it.": "Seret salah satunya ke tombol untuk memasangnya.",
+  "Quick settings": "Pengaturan cepat",
+  "Each key shows its actuation point. Click a key to edit it alone.": "Tiap tombol menampilkan titik aktuasinya. Klik tombol untuk mengeditnya sendiri."
 }

@@ -78,9 +78,10 @@ const KINDS: { value: number; label: () => string }[] = [
   { value: KIND_SNAP, label: () => t("Snap") },
 ];
 
-type Tab = SwitchGroup | "advanced";
+type Tab = "quick" | SwitchGroup | "advanced";
 
 const TABS = (): [Tab, string][] => [
+  ["quick", t("Quick settings")],
   ["actuation", t("Actuation point")],
   ["rapidTrigger", t("Rapid trigger")],
   ["advanced", t("Advanced keys")],
@@ -575,7 +576,7 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
   // Several keys picked at once, and the settings about to go to them.
   const [picked, setPicked] = useState<number[]>([]);
   const [draftPicked, setDraftPicked] = useState<KeySwitch | null>(null);
-  const [tab, setTab] = useState<Tab>("actuation");
+  const [tab, setTab] = useState<Tab>("quick");
   onSampleRef.current = (d) => {
     setDepth(d);
     setPeak((prev) => {
@@ -704,7 +705,7 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
     }
   };
 
-  const applyAll = async () => {
+  const applyAll = async (only?: SwitchGroup) => {
     if (!draftAll) return;
     setBusy(true);
     try {
@@ -721,12 +722,13 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
             deadBottom: draftAll.deadBottom,
           })),
         );
-      } else if (group) {
+      } else if (only) {
         await setSwitchesSome(
           draftAll,
           settings.keys.map((k) => k.slot),
-          group,
-          group === "actuation" ? (allModel ?? undefined) : undefined,
+          only,
+          // The switch model is only offered on its own tab.
+          only === "actuation" && !quick ? (allModel ?? undefined) : undefined,
         );
         await load();
       }
@@ -741,7 +743,8 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
   // Boards that take one record a write have no columns to patch, and every
   // write carries all of a key's settings, so they get one page of them.
   const tabs = !global;
-  const group = tabs && tab !== "advanced" ? tab : undefined;
+  const quick = tabs && tab === "quick";
+  const group = tabs && tab !== "advanced" && tab !== "quick" ? tab : undefined;
   const advanced = !tabs || tab === "advanced";
   const canPick = writable && !global && customActive;
   const several = canPick && picked.length > 1;
@@ -753,6 +756,8 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
   };
 
   const selectKey = (k: LayoutKey, e?: React.MouseEvent) => {
+    // Quick settings is for the whole board. A key is edited on its own tab.
+    if (quick) setTab("actuation");
     if (canPick && k.matrixIndex !== null && (e?.ctrlKey || e?.metaKey || e?.shiftKey)) {
       const next = togglePick(picked, selectedSlot, k.matrixIndex);
       if (picked.length > 1) setPicked(next);
@@ -980,7 +985,9 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
             ? t("Preset actuation points are not reported by this board. Select Custom to edit per-key settings.")
             : group === "rapidTrigger"
               ? t("Each key shows its rapid trigger press distance, or off. Click a key to edit it alone.")
-              : tabs && tab === "advanced"
+              : quick
+                ? t("Each key shows its actuation point. Click a key to edit it alone.")
+                : tabs && tab === "advanced"
                 ? t("Click a key to give it a kind.")
                 : t(
                     "Each key shows its actuation point, or its kind when it is not a plain key. Click a key to edit it alone.",
@@ -1011,22 +1018,30 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {customActive && draftAll && (!tabs || tab !== "advanced") && (
-          <Section title={t("All keys")} hint={t("Written to every key at once. Keys with a kind keep it.")}>
-            <div className="space-y-4">
-              {models.length > 0 && group !== "rapidTrigger" && (
-                <div className="flex items-center justify-between text-sm">
-                  <Label>{t("Switch")}</Label>
-                  <ModelSelect value={allModel} types={models} onChange={setAllModel} disabled={!writable} keep />
+        {customActive &&
+          draftAll &&
+          (!tabs ? [undefined] : quick ? (["actuation", "rapidTrigger"] as const) : group ? [group] : []).map(
+            (only) => (
+              <Section
+                key={only ?? "all"}
+                title={!quick ? t("All keys") : only === "actuation" ? t("Actuation point") : t("Rapid trigger")}
+                hint={t("Written to every key at once. Keys with a kind keep it.")}
+              >
+                <div className="space-y-4">
+                  {models.length > 0 && !quick && only !== "rapidTrigger" && (
+                    <div className="flex items-center justify-between text-sm">
+                      <Label>{t("Switch")}</Label>
+                      <ModelSelect value={allModel} types={models} onChange={setAllModel} disabled={!writable} keep />
+                    </div>
+                  )}
+                  <PlainRows value={draftAll} ranges={ranges} unit={unit} onChange={setDraftAll} only={only} />
+                  <Button size="sm" onClick={() => applyAll(only)} disabled={!writable || busy}>
+                    {busy ? t("Writing. Leave the keyboard plugged in.") : t("Apply to all keys")}
+                  </Button>
                 </div>
-              )}
-              <PlainRows value={draftAll} ranges={ranges} unit={unit} onChange={setDraftAll} only={group} />
-              <Button size="sm" onClick={applyAll} disabled={!writable || busy}>
-                {busy ? t("Writing. Leave the keyboard plugged in.") : t("Apply to all keys")}
-              </Button>
-            </div>
-          </Section>
-        )}
+              </Section>
+            ),
+          )}
         {several && draftPicked && group && (
           <Section
             title={t("{n} keys", { n: picked.length })}
@@ -1049,7 +1064,7 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
             </div>
           </Section>
         )}
-        {several && !group && (
+        {several && tab === "advanced" && (
           <p className="text-sm text-muted-foreground">{t("Pick one key to give it a kind.")}</p>
         )}
         {tabs && customActive && tab === "advanced" && (
@@ -1083,7 +1098,7 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
             )}
           </Section>
         )}
-        {!several && customActive && draftKey && selected && (
+        {!several && !quick && customActive && draftKey && selected && (
           <Section title={<span className="font-mono">{selected.text ?? selected.code}</span>}>
             <div className="space-y-4">
               {models.length > 0 && (!tabs || tab === "actuation") && (
