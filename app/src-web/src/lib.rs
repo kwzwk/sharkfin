@@ -818,6 +818,34 @@ pub async fn set_key(
     set_key_layer(profile, 0, slot, value, fn_layer).await
 }
 
+/// Several keys of one layer at once; mirrors commands.rs.
+#[wasm_bindgen]
+pub async fn set_keys(profile: u8, fn_layer: bool, keys_json: String) -> Result<usize, JsValue> {
+    let keys: Vec<(u8, [u8; 4])> = serde_json::from_str(&keys_json).map_err(|e| e.to_string())?;
+    if profile >= 8 {
+        return Err("profile out of range".into());
+    }
+    if get_open(true)?.1.bulk_keymap {
+        flash_cooldown().await;
+    } else {
+        gap(|s| &mut s.last_cmd, KEY_GAP_MS).await;
+    }
+    let _busy = acquire().await;
+    let (t, spec) = get_open(true)?;
+    let fc = need(family_cmds(&spec.family)).map_err(fail)?;
+    let (written, bulk) = backup::write_keys(&*t, fc, &spec, profile, fn_layer, &keys, BACKUP_PACE)
+        .await
+        .map_err(fail)?;
+    if bulk && !spec.bulk_keymap {
+        STATE.with(|s| {
+            if let Some(o) = s.borrow_mut().open.as_mut() {
+                o.spec.bulk_keymap = true;
+            }
+        });
+    }
+    Ok(written)
+}
+
 /// One slot in one keymap sub-layer; mirrors commands.rs.
 #[wasm_bindgen]
 pub async fn set_key_layer(

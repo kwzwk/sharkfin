@@ -499,6 +499,11 @@ export const setKey = (
   value: [number, number, number, number],
   fnLayer: boolean,
 ): Promise<boolean> => withCore(() => core.set_key(profile, slot, new Uint8Array(value), fnLayer));
+export const setKeys = (
+  profile: number,
+  fnLayer: boolean,
+  keys: [number, number[]][],
+): Promise<number> => withCore(() => core.set_keys(profile, fnLayer, JSON.stringify(keys)));
 
 export type MacroEvent =
   | { kind: "key"; usage: number; pressed: boolean; delayMs: number }

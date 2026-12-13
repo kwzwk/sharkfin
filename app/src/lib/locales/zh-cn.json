@@ -660,5 +660,22 @@
   "The keymap changed elsewhere, so there is nothing to undo.": "键位已在别处更改，因此没有可撤销的内容。",
   "Drag one of these onto a key to assign it.": "将其中一项拖到按键上即可分配。",
   "Quick settings": "快速设置",
-  "Each key shows its actuation point. Click a key to edit it alone.": "每个按键显示其触发点。点击按键可单独编辑。"
+  "Each key shows its actuation point. Click a key to edit it alone.": "每个按键显示其触发点。点击按键可单独编辑。",
+  "Drag a layout onto a profile, or click the layout and then the profile.": "将布局拖到配置文件上，或先点击布局再点击配置文件。",
+  "{name} is on {where}. {n} keys changed.": "{name} 已应用到 {where}。更改了 {n} 个按键。",
+  "Keep your computer set to US QWERTY.": "电脑键盘布局请保持为美式 QWERTY。",
+  "Caps Lock as Ctrl": "Caps Lock 用作 Ctrl",
+  "The Caps Lock key works as left Ctrl.": "Caps Lock 键作为左 Ctrl 使用。",
+  "Windows key off": "关闭 Windows 键",
+  "No more dropping out of a game.": "不会再意外切出游戏。",
+  "Arrows on WASD": "WASD 方向键",
+  "Hold Fn for the arrow keys.": "按住 Fn 使用方向键。",
+  "Navigation on IJKL": "IJKL 导航键",
+  "Arrows on IJKL, Home and End on U and O, page keys on H and N.": "IJKL 为方向键，U 和 O 为 Home 和 End，H 和 N 为翻页键。",
+  "F-keys on numbers": "数字行 F 键",
+  "Fn with the number row gives F1 to F12.": "Fn 加数字行输入 F1 到 F12。",
+  "Media keys": "媒体键",
+  "Z X C for previous, play and next. V B N for mute and volume.": "Z X C 为上一首、播放和下一首。V B N 为静音和音量。",
+  "Standard keys": "标准按键",
+  "The base layer as the board shipped.": "恢复出厂时的基础层。"
 }

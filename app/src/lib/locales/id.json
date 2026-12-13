@@ -386,5 +386,22 @@
   "The keymap changed elsewhere, so there is nothing to undo.": "Peta tombol berubah di tempat lain, jadi tidak ada yang bisa diurungkan.",
   "Drag one of these onto a key to assign it.": "Seret salah satunya ke tombol untuk memasangnya.",
   "Quick settings": "Pengaturan cepat",
-  "Each key shows its actuation point. Click a key to edit it alone.": "Tiap tombol menampilkan titik aktuasinya. Klik tombol untuk mengeditnya sendiri."
+  "Each key shows its actuation point. Click a key to edit it alone.": "Tiap tombol menampilkan titik aktuasinya. Klik tombol untuk mengeditnya sendiri.",
+  "Drag a layout onto a profile, or click the layout and then the profile.": "Seret tata letak ke profil, atau klik tata letak lalu profilnya.",
+  "{name} is on {where}. {n} keys changed.": "{name} ada di {where}. {n} tombol diubah.",
+  "Keep your computer set to US QWERTY.": "Biarkan komputer tetap pada US QWERTY.",
+  "Caps Lock as Ctrl": "Caps Lock sebagai Ctrl",
+  "The Caps Lock key works as left Ctrl.": "Tombol Caps Lock berfungsi sebagai Ctrl kiri.",
+  "Windows key off": "Tombol Windows mati",
+  "No more dropping out of a game.": "Tidak lagi terlempar keluar dari game.",
+  "Arrows on WASD": "Panah di WASD",
+  "Hold Fn for the arrow keys.": "Tahan Fn untuk tombol panah.",
+  "Navigation on IJKL": "Navigasi di IJKL",
+  "Arrows on IJKL, Home and End on U and O, page keys on H and N.": "Panah di IJKL, Home dan End di U dan O, tombol halaman di H dan N.",
+  "F-keys on numbers": "Tombol F di angka",
+  "Fn with the number row gives F1 to F12.": "Fn dengan baris angka menghasilkan F1 sampai F12.",
+  "Media keys": "Tombol media",
+  "Z X C for previous, play and next. V B N for mute and volume.": "Z X C untuk sebelumnya, putar, dan berikutnya. V B N untuk bisu dan volume.",
+  "Standard keys": "Tombol standar",
+  "The base layer as the board shipped.": "Lapisan dasar seperti bawaan pabrik."
 }

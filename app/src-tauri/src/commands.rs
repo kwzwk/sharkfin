@@ -664,6 +664,53 @@ pub fn set_key(
     set_key_layer(state, profile, 0, slot, value, fn_layer)
 }
 
+/// Several keys of one layer at once. Returns how many were written.
+#[tauri::command(async)]
+pub fn set_keys(
+    state: tauri::State<AppState>,
+    profile: u8,
+    fn_layer: bool,
+    keys: Vec<(u8, [u8; 4])>,
+) -> Result<usize, String> {
+    let spec = {
+        let inner = state.inner.lock();
+        inner
+            .open
+            .as_ref()
+            .ok_or("no device connected")?
+            .spec
+            .clone()
+    };
+    if profile >= 8 {
+        return Err("profile out of range".into());
+    }
+    if spec.bulk_keymap {
+        flash_cooldown(&state);
+    } else {
+        key_gap(&state);
+    }
+    let out = with_writable(&state, |t, fc| {
+        block_on(backup::write_keys(
+            t,
+            need(fc)?,
+            &spec,
+            profile,
+            fn_layer,
+            &keys,
+            BACKUP_PACE,
+        ))
+    });
+    // Spaced from the end of the batch, not from before it began.
+    stamp_write(&state);
+    let (written, bulk) = out?;
+    if bulk && !spec.bulk_keymap {
+        if let Some(o) = state.inner.lock().open.as_mut() {
+            o.spec.bulk_keymap = true;
+        }
+    }
+    Ok(written)
+}
+
 /// Sub-layers past 0: magnetic only. Fn has none.
 #[tauri::command(async)]
 pub fn set_key_layer(

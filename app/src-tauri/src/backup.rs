@@ -7,6 +7,7 @@
 use crate::ops;
 use crate::protocol::hall::{self, SavedColumn, SavedSwitchProfile, SavedSwitches};
 use crate::protocol::{self, cmd, Checksum, FamilyCmds, MACRO_BYTES, MACRO_SLOTS};
+use crate::registry::DeviceSpec;
 use crate::wire::{Wire, WireError};
 
 /// The waits a restore keeps, from the backend that owns them.
@@ -21,6 +22,81 @@ pub struct Pace {
     pub settle_ms: u64,
     /// Before a write that saves to flash.
     pub cooldown_ms: u64,
+}
+
+/// Several keys of one layer, as when a layout is dropped on it. Keys that
+/// already hold their value are not written. Returns how many were, and
+/// whether the board turned out to need whole-layer uploads.
+#[allow(clippy::too_many_arguments)]
+pub async fn write_keys<W: Wire>(
+    w: &W,
+    fc: &'static FamilyCmds,
+    spec: &DeviceSpec,
+    profile: u8,
+    fn_layer: bool,
+    keys: &[(u8, [u8; 4])],
+    pace: Pace,
+) -> Result<(usize, bool), WireError> {
+    if keys.iter().any(|(slot, _)| *slot >= 128) {
+        return Err(WireError::Protocol("key slot out of range".into()));
+    }
+    let wire = if fn_layer {
+        profile
+    } else {
+        protocol::yc500_profile_slot(ops::scaled_profiles(spec), profile, 0)
+    };
+    let current = ops::read_matrix(w, fc, wire, 0, fn_layer).await?;
+    let mut matrix: [u8; 512] = current
+        .try_into()
+        .map_err(|_| WireError::Protocol("keymap read came back short".into()))?;
+    let differ: Vec<(u8, [u8; 4])> = keys
+        .iter()
+        .copied()
+        .filter(|(slot, value)| matrix[usize::from(*slot) * 4..][..4] != value[..])
+        .collect();
+    if differ.is_empty() {
+        return Ok((0, spec.bulk_keymap));
+    }
+    if !spec.bulk_keymap {
+        let mut dropped = false;
+        for (i, &(slot, value)) in differ.iter().enumerate() {
+            if i == 0 {
+                // The first write is read back, as a single key's is.
+                if !ops::write_slot_checked(w, fc, wire, 0, slot, value, fn_layer).await? {
+                    if !ops::bulk_fallback_allowed(spec, 0, slot) {
+                        return Err(WireError::Protocol(format!(
+                            "{} did not take the key write",
+                            spec.label()
+                        )));
+                    }
+                    dropped = true;
+                    w.sleep_ms(pace.cooldown_ms).await;
+                    break;
+                }
+            } else {
+                w.send(&ops::key_write_packet(fc, wire, 0, slot, value, fn_layer)?)
+                    .await?;
+            }
+            w.sleep_ms(pace.key_ms).await;
+        }
+        if !dropped {
+            return Ok((differ.len(), false));
+        }
+    }
+    for &(slot, value) in &differ {
+        if slot >= 126 {
+            return Err(WireError::Protocol(format!(
+                "slot {slot} is past what this board's keymap upload carries"
+            )));
+        }
+        matrix[usize::from(slot) * 4..][..4].copy_from_slice(&value);
+    }
+    let flash = ops::FlashPace {
+        page_gap_ms: pace.page_ms,
+        settle_ms: pace.settle_ms,
+    };
+    ops::write_layer_bulk(w, fc, wire, &matrix, fn_layer, flash).await?;
+    Ok((differ.len(), true))
 }
 
 /// What a restore needs to know about the connected board's switches.
@@ -663,6 +739,23 @@ mod tests {
         saved.profiles[3].dks_actions.pop();
         assert!(block_on(restore_switches(&w, board(), &saved, PACE)).is_err());
         assert_eq!(w.0.borrow().flash_writes, 0);
+    }
+
+    #[test]
+    fn writes_only_the_keys_that_differ() {
+        let w = Fake::new();
+        let spec = crate::registry::by_id(2307).unwrap().clone();
+        let fc = family_cmds("gen2").unwrap();
+        let mut layer = [0u8; 512];
+        layer[4 * 4..4 * 4 + 4].copy_from_slice(&[0, 0, 4, 0]);
+        w.0.borrow_mut().keys.insert((1, 0), layer);
+        let keys = [(4, [0, 0, 4, 0]), (9, [0, 0, 82, 0])];
+        let done = block_on(write_keys(&w, fc, &spec, 1, false, &keys, PACE)).unwrap();
+        assert_eq!(done, (1, false));
+        assert_eq!(w.0.borrow().keys[&(1, 0)][9 * 4..9 * 4 + 4], [0, 0, 82, 0]);
+        let again = block_on(write_keys(&w, fc, &spec, 1, false, &keys, PACE)).unwrap();
+        assert_eq!(again, (0, false));
+        assert!(block_on(write_keys(&w, fc, &spec, 1, false, &[(128, [0; 4])], PACE)).is_err());
     }
 
     #[test]

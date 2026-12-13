@@ -323,6 +323,9 @@ export const setKey = (
   value: [number, number, number, number],
   fnLayer: boolean,
 ) => invoke<boolean>("set_key", { profile, slot, value, fnLayer });
+/** Several keys of one layer. Resolves to how many had to be written. */
+export const setKeys = (profile: number, fnLayer: boolean, keys: [number, number[]][]) =>
+  invoke<number>("set_keys", { profile, fnLayer, keys });
 export type MacroEvent =
   | { kind: "key"; usage: number; pressed: boolean; delayMs: number }
   | { kind: "mouseButton"; button: number; pressed: boolean; delayMs: number }

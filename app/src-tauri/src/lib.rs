@@ -66,6 +66,7 @@ pub fn run() {
             commands::read_keymap,
             commands::read_fn_keymap,
             commands::set_key,
+            commands::set_keys,
             commands::get_settings,
             commands::set_debounce,
             commands::set_sleep,

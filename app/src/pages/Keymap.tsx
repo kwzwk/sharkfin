@@ -34,9 +34,11 @@ import { type Inference } from "@/lib/layout-infer";
 import { fromLayout, type Draft } from "@/lib/layout-draft";
 import { DISABLED_GLYPH, PASSTHRU_GLYPH, entryLabel, usageLabel, type Assignable } from "@/lib/hid-usages";
 import { hasMacKeyActions, keyActionLabel } from "@/lib/key-action";
-import { getSettings, readKeymap, readFnKeymap, setKey, type ConnectedDevice } from "@/lib/backend";
+import { getSettings, readKeymap, readFnKeymap, setKey, setKeys, type ConnectedDevice } from "@/lib/backend";
 import Waiting from "@/components/Waiting";
 import KeyTray from "@/components/KeyTray";
+import LayoutPresets from "@/components/LayoutPresets";
+import { presetsFor, type LayerName, type Preset } from "@/lib/layout-presets";
 import { emptyHistory, historyFor, keepHistory, record, step, type Direction } from "@/lib/key-history";
 import { Banner, PageHeader, Segmented } from "@/components/Page";
 
@@ -190,15 +192,19 @@ export default function KeymapPage({
   };
 
   /** One key to the board, then to the picture. False when it failed. */
+  const show = (keys: [number, number[]][]) =>
+    setEntries((prev) => {
+      if (!prev) return prev;
+      const next = new Map(prev);
+      for (const [slot, entry] of keys) next.set(slot, [...entry]);
+      return next;
+    });
+
   const write = async (slot: number, entry: number[]) => {
     setBusy(true);
     try {
       if (await setKey(profile, slot, entry as Assignable["entry"], layer === "fn")) noteWholeLayer();
-      setEntries((prev) => {
-        const next = new Map(prev);
-        next.set(slot, [...entry]);
-        return next;
-      });
+      show([[slot, entry]]);
       setFlash(slot);
       if (flashTimer.current) window.clearTimeout(flashTimer.current);
       flashTimer.current = window.setTimeout(() => setFlash(null), 700);
@@ -215,7 +221,7 @@ export default function KeymapPage({
     if (!entries || busy || pending || switching) return;
     const before = entries.get(slot) ?? [0, 0, 0, 0];
     if (!(await write(slot, a.entry))) return;
-    remember(record(history, { slot, before, after: [...a.entry] }));
+    remember(record(history, [{ slot, before, after: [...a.entry] }]));
     rememberRecent(a);
     // The cap itself says the write landed; the picker closes on it.
     setSelected(null);
@@ -235,7 +241,58 @@ export default function KeymapPage({
       return;
     }
     setSelected(null);
-    if (await write(to.slot, to.entry)) remember(to.next);
+    const done = to.keys.length === 1 ? await write(...to.keys[0]) : await writeMany(to.keys);
+    if (done) remember(to.next);
+  };
+
+  /** Several keys of the layer on screen. False when it failed. */
+  const writeMany = async (keys: [number, number[]][]) => {
+    setBusy(true);
+    try {
+      await setKeys(profile, layer === "fn", keys);
+      show(keys);
+      return true;
+    } catch (e) {
+      toast.error(t("Write failed: {e}", { e: String(e) }));
+      // Some keys may have landed. Show what the board holds now.
+      await load(profile, layer);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const shownKey = useRef(historyKey);
+  shownKey.current = historyKey;
+
+  /** A preset dropped on any profile's layer, not only the one on screen. */
+  const applyPreset = async (preset: Preset, target: number, lay: LayerName) => {
+    if (busy || pending || switching) return;
+    const targetKey = `${device?.deviceId}:${device?.path}:${target}:${lay}`;
+    const where = `${t("Profile {n}", { n: target + 1 })}, ${lay === "fn" ? t("Fn layer") : t("Base")}`;
+    setBusy(true);
+    setSelected(null);
+    try {
+      const before = sliceEntries(lay === "fn" ? await readFnKeymap(target) : await readKeymap(target));
+      const written = await setKeys(target, lay === "fn", preset.keys);
+      keepHistory(
+        targetKey,
+        record(
+          historyFor(targetKey),
+          preset.keys.map(([slot, entry]) => ({ slot, before: before.get(slot)!, after: [...entry] })),
+        ),
+      );
+      if (shownKey.current === targetKey) {
+        setHistory(historyFor(targetKey));
+        show(preset.keys);
+      }
+      toast.success(t("{name} is on {where}. {n} keys changed.", { name: t(preset.name), where, n: written }));
+    } catch (e) {
+      toast.error(t("Write failed: {e}", { e: String(e) }));
+      if (shownKey.current === targetKey) await load(target, lay);
+    } finally {
+      setBusy(false);
+    }
   };
 
   // Ctrl or Cmd Z, with Shift for redo. Not while typing or picking a key.
@@ -608,7 +665,22 @@ export default function KeymapPage({
           )}
 
           {/* In Mac mode a stored key acts as another, which the tray can't show. */}
-          {!pending && !(macMode && hasMacKeyActions(device?.deviceId)) && <KeyTray />}
+          {!pending && !(macMode && hasMacKeyActions(device?.deviceId)) && (
+            <>
+              <KeyTray />
+              {busy && (
+                <p className="text-center text-xs text-muted-foreground">
+                  {t("Writing. Leave the keyboard plugged in.")}
+                </p>
+              )}
+              <LayoutPresets
+                presets={presetsFor(layout)}
+                profiles={profileCount}
+                disabled={busy || switching || !entries}
+                onApply={applyPreset}
+              />
+            </>
+          )}
 
           {picker}
         </Popover>
