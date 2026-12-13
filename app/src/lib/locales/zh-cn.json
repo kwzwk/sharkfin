@@ -649,5 +649,11 @@
   "Pick WASD": "选择 WASD",
   "Written to the picked keys at once. Keys with a kind keep it.": "一次写入所选按键。已设类型的按键保持原类型。",
   "Apply to {n} keys": "应用到 {n} 个按键",
-  "Switch settings written to {n} keys.": "轴体设置已写入 {n} 个按键。"
+  "Switch settings written to {n} keys.": "轴体设置已写入 {n} 个按键。",
+  "Advanced keys": "高级按键",
+  "Pick one key to give it a kind.": "选择一个按键来设置类型。",
+  "Advanced keys in use": "正在使用的高级按键",
+  "None yet. Pick a key and give it a kind.": "暂无。选择一个按键并设置类型。",
+  "Each key shows its rapid trigger press distance, or off. Click a key to edit it alone.": "每个按键显示快速触发的按下距离，或“关”。点击按键可单独编辑。",
+  "Click a key to give it a kind.": "点击按键为其设置类型。"
 }

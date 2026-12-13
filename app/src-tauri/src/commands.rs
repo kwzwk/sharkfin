@@ -1360,17 +1360,30 @@ pub fn set_switches_all(
     out
 }
 
-/// The same plain settings on the picked keys, one flash save.
+/// One tab's settings on the picked keys, one flash save.
 #[tauri::command(async)]
 pub fn set_switches_some(
     state: tauri::State<AppState>,
     key: hall::KeySwitch,
     slots: Vec<u8>,
+    group: hall::Group,
+    switch_type: Option<u8>,
 ) -> Result<(), String> {
     let f = require_hall_writes(&state, None)?;
+    if switch_type.is_some_and(|c| !switch_type_listed(&state, Some(c))) {
+        return Err("switch model not offered for this board".into());
+    }
     flash_cooldown(&state);
     let out = with_writable(&state, |t, _| {
-        block_on(backup::write_selection(t, f, &slots, &key, BACKUP_PACE))
+        block_on(backup::write_selection(
+            t,
+            f,
+            &slots,
+            &key,
+            group,
+            switch_type,
+            BACKUP_PACE,
+        ))
     });
     // Spaced from the end of the batch, not from before it began.
     stamp_write(&state);

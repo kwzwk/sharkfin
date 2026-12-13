@@ -56,17 +56,19 @@ async fn read_column<W: Wire>(
     })
 }
 
-/// The plain settings of `key` on every picked slot, saved to flash once.
+/// One group of `key`'s settings on every picked slot, saved to flash once.
 /// Columns that already hold them are not written.
 pub async fn write_selection<W: Wire>(
     w: &W,
     f: hall::Columns,
     slots: &[u8],
     key: &hall::KeySwitch,
+    group: hall::Group,
+    model: Option<u8>,
     pace: Pace,
 ) -> Result<(), WireError> {
     let mut columns = Vec::new();
-    for subop in hall::WRITE_COLUMNS {
+    for subop in group.columns(model.is_some()) {
         columns.push(read_column(w, f, subop).await?);
     }
     let current = SavedSwitchProfile {
@@ -76,7 +78,8 @@ pub async fn write_selection<W: Wire>(
         preset: None,
         key_layers: Vec::new(),
     };
-    let target = hall::with_selection(f, &current, slots, key).map_err(WireError::Protocol)?;
+    let target =
+        hall::with_selection(f, &current, slots, key, group, model).map_err(WireError::Protocol)?;
     let packets = hall::restore_packets(f, &current, &target).map_err(WireError::Protocol)?;
     if packets.is_empty() {
         return Ok(());
@@ -631,7 +634,16 @@ mod tests {
             snap_partner: 255,
             switch_type: 0,
         };
-        block_on(write_selection(&w, columns(), &[4, 9], &key, PACE)).unwrap();
+        block_on(write_selection(
+            &w,
+            columns(),
+            &[4, 9],
+            &key,
+            hall::Group::Actuation,
+            None,
+            PACE,
+        ))
+        .unwrap();
         assert_eq!(w.0.borrow().flash_writes, 1);
         let saved = block_on(read_switches(&w, board(), false, PACE)).unwrap();
         let travel = &saved.profiles[0]

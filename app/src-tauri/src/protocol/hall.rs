@@ -580,34 +580,62 @@ impl SavedSwitchProfile {
     }
 }
 
-/// `current` with `key`'s plain settings on the picked slots. Each slot
-/// keeps its kind.
+/// The half of a key's plain settings that one tab shows and writes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Group {
+    Actuation,
+    RapidTrigger,
+}
+
+impl Group {
+    /// The columns this group writes, plus the switch model when one is
+    /// being set.
+    pub fn columns(self, model: bool) -> Vec<u8> {
+        let mut cols = match self {
+            Group::Actuation => vec![TRAVEL, LIFT, DEAD_BOTTOM],
+            Group::RapidTrigger => vec![MODE, RT_PRESS, RT_LIFT],
+        };
+        if model {
+            cols.push(SWITCH_TYPE);
+        }
+        cols
+    }
+}
+
+/// `current` with one group of `key`'s settings on the picked slots. Each
+/// slot keeps its kind and everything outside the group.
 pub fn with_selection(
     f: Columns,
     current: &SavedSwitchProfile,
     slots: &[u8],
     key: &KeySwitch,
+    group: Group,
+    model: Option<u8>,
 ) -> Result<SavedSwitchProfile, String> {
     current.check(f)?;
     if slots.is_empty() || slots.iter().any(|&s| usize::from(s) >= f.slots()) {
         return Err("pick keys on this board".into());
     }
+    let cols = group.columns(model.is_some());
     let mut target = current.clone();
     for c in &mut target.columns {
-        if !WRITE_COLUMNS.contains(&c.subop) {
+        if !cols.contains(&c.subop) {
             continue;
         }
         for &slot in slots {
             let v = &mut c.values[usize::from(slot)];
-            *v = if c.subop == MODE {
-                let rt = if key.rapid_trigger {
-                    MODE_RAPID_TRIGGER
-                } else {
-                    0
-                };
-                (*v & 0x7F) | u16::from(rt)
-            } else {
-                key.wire(f, c.subop)
+            *v = match c.subop {
+                MODE => {
+                    let rt = if key.rapid_trigger {
+                        MODE_RAPID_TRIGGER
+                    } else {
+                        0
+                    };
+                    (*v & 0x7F) | u16::from(rt)
+                }
+                SWITCH_TYPE => u16::from(model.unwrap_or(0)),
+                subop => key.wire(f, subop),
             };
         }
     }
@@ -945,18 +973,25 @@ mod tests {
             snap_partner: 255,
             switch_type: 0,
         };
-        let want = with_selection(f, &now, &[2, 9], &key).unwrap();
         let col = |p: &SavedSwitchProfile, s| p.column(s).unwrap().to_vec();
-        assert_eq!(
-            col(&want, MODE)[2],
-            u16::from(KIND_SNAP | MODE_RAPID_TRIGGER)
-        );
-        assert_eq!(col(&want, TRAVEL)[9], 200);
-        assert_eq!(col(&want, TRAVEL)[1], 0);
-        assert_eq!(col(&want, SNAP_PARTNER), col(&now, SNAP_PARTNER));
-        let p = restore_packets(f, &now, &want).unwrap();
+        let pick = |g| with_selection(f, &now, &[2, 9], &key, g, None).unwrap();
+
+        let rt = pick(Group::RapidTrigger);
+        assert_eq!(col(&rt, MODE)[2], u16::from(KIND_SNAP | MODE_RAPID_TRIGGER));
+        assert_eq!(col(&rt, RT_PRESS)[9], 15);
+        assert_eq!(col(&rt, TRAVEL), col(&now, TRAVEL));
+
+        let act = pick(Group::Actuation);
+        assert_eq!(col(&act, TRAVEL)[9], 200);
+        assert_eq!(col(&act, TRAVEL)[1], 0);
+        assert_eq!(col(&act, MODE), col(&now, MODE));
+        assert_eq!(col(&act, RT_PRESS), col(&now, RT_PRESS));
+        assert_eq!(col(&act, SNAP_PARTNER), col(&now, SNAP_PARTNER));
+
+        let p = restore_packets(f, &now, &act).unwrap();
         assert_eq!(p.iter().filter(|p| p[4] == 1).count(), 1);
-        assert!(with_selection(f, &now, &[], &key).is_err());
-        assert!(with_selection(f, &now, &[128], &key).is_err());
+        let none = |slots: &[u8]| with_selection(f, &now, slots, &key, Group::Actuation, None);
+        assert!(none(&[]).is_err());
+        assert!(none(&[128]).is_err());
     }
 }

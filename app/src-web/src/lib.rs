@@ -1351,15 +1351,25 @@ pub async fn set_switch_keys(keys_json: String) -> Result<(), JsValue> {
     Ok(())
 }
 
-/// The same plain settings on the picked keys, one flash save.
+/// One tab's settings on the picked keys, one flash save.
 #[wasm_bindgen]
-pub async fn set_switches_some(key_json: String, slots: Vec<u8>) -> Result<(), JsValue> {
+pub async fn set_switches_some(
+    key_json: String,
+    slots: Vec<u8>,
+    group: String,
+    switch_type: Option<u8>,
+) -> Result<(), JsValue> {
     let key: hall::KeySwitch = serde_json::from_str(&key_json).map_err(|e| e.to_string())?;
+    let group: hall::Group =
+        serde_json::from_value(serde_json::Value::String(group)).map_err(|e| e.to_string())?;
     flash_cooldown().await;
     let _busy = acquire().await;
     let (t, spec) = get_open(true)?;
     let f = require_hall_writes(&spec, None)?;
-    backup::write_selection(&*t, f, &slots, &key, BACKUP_PACE)
+    if switch_type.is_some_and(|c| !spec.lists_switch_type(c)) {
+        return Err("switch model not offered for this board".into());
+    }
+    backup::write_selection(&*t, f, &slots, &key, group, switch_type, BACKUP_PACE)
         .await
         .map_err(fail)?;
     Ok(())

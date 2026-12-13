@@ -375,5 +375,11 @@
   "Pick WASD": "Pilih WASD",
   "Written to the picked keys at once. Keys with a kind keep it.": "Ditulis ke tombol terpilih sekaligus. Tombol berjenis tetap pada jenisnya.",
   "Apply to {n} keys": "Terapkan ke {n} tombol",
-  "Switch settings written to {n} keys.": "Pengaturan sakelar ditulis ke {n} tombol."
+  "Switch settings written to {n} keys.": "Pengaturan sakelar ditulis ke {n} tombol.",
+  "Advanced keys": "Tombol lanjutan",
+  "Pick one key to give it a kind.": "Pilih satu tombol untuk memberinya jenis.",
+  "Advanced keys in use": "Tombol lanjutan yang dipakai",
+  "None yet. Pick a key and give it a kind.": "Belum ada. Pilih tombol dan beri jenis.",
+  "Each key shows its rapid trigger press distance, or off. Click a key to edit it alone.": "Tiap tombol menampilkan jarak tekan rapid trigger, atau mati. Klik tombol untuk mengubahnya sendiri.",
+  "Click a key to give it a kind.": "Klik tombol untuk memberinya jenis."
 }

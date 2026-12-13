@@ -253,9 +253,15 @@ export const setSwitchKeys = (keys: KeySwitch[]) => invoke<void>("set_switch_key
 /** The plain settings on every key; `modes` keeps each key's kind as read. */
 export const setSwitchesAll = (key: KeySwitch, modes: number[], switchType?: number) =>
   invoke<void>("set_switches_all", { key, modes, switchType: switchType ?? null });
-/** The plain settings on the picked keys; each keeps its kind. */
-export const setSwitchesSome = (key: KeySwitch, slots: number[]) =>
-  invoke<void>("set_switches_some", { key, slots });
+export type SwitchGroup = "actuation" | "rapidTrigger";
+/** One group of settings on the picked keys; each keeps its kind and the
+ * rest of its settings. */
+export const setSwitchesSome = (
+  key: KeySwitch,
+  slots: number[],
+  group: SwitchGroup,
+  switchType?: number,
+) => invoke<void>("set_switches_some", { key, slots, group, switchType: switchType ?? null });
 /** yc500 only: 0 comfort, 1 sensitive, 2 gaming, 3 custom; null elsewhere. */
 export const getSwitchPreset = () => invoke<number | null>("get_switch_preset");
 export const setSwitchPreset = (preset: number) => invoke<void>("set_switch_preset", { preset });

@@ -375,5 +375,11 @@
   "Pick WASD": "Escolher WASD",
   "Written to the picked keys at once. Keys with a kind keep it.": "Gravado nas teclas escolhidas de uma vez. Teclas com um tipo o mantêm.",
   "Apply to {n} keys": "Aplicar a {n} teclas",
-  "Switch settings written to {n} keys.": "Ajustes dos switches gravados em {n} teclas."
+  "Switch settings written to {n} keys.": "Ajustes dos switches gravados em {n} teclas.",
+  "Advanced keys": "Teclas avançadas",
+  "Pick one key to give it a kind.": "Escolha uma tecla para dar um tipo a ela.",
+  "Advanced keys in use": "Teclas avançadas em uso",
+  "None yet. Pick a key and give it a kind.": "Nenhuma ainda. Escolha uma tecla e dê um tipo a ela.",
+  "Each key shows its rapid trigger press distance, or off. Click a key to edit it alone.": "Cada tecla mostra a distância de pressão do rapid trigger, ou não. Clique em uma tecla para editá-la sozinha.",
+  "Click a key to give it a kind.": "Clique em uma tecla para dar um tipo a ela."
 }

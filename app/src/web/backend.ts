@@ -422,8 +422,16 @@ export const setSwitchKeys = (keys: KeySwitch[]): Promise<void> =>
   withCore(() => core.set_switch_keys(JSON.stringify(keys)));
 export const setSwitchesAll = (key: KeySwitch, modes: number[], switchType?: number): Promise<void> =>
   withCore(() => core.set_switches_all(JSON.stringify(key), new Uint8Array(modes), switchType));
-export const setSwitchesSome = (key: KeySwitch, slots: number[]): Promise<void> =>
-  withCore(() => core.set_switches_some(JSON.stringify(key), new Uint8Array(slots)));
+export type SwitchGroup = "actuation" | "rapidTrigger";
+export const setSwitchesSome = (
+  key: KeySwitch,
+  slots: number[],
+  group: SwitchGroup,
+  switchType?: number,
+): Promise<void> =>
+  withCore(() =>
+    core.set_switches_some(JSON.stringify(key), new Uint8Array(slots), group, switchType),
+  );
 export const getSwitchPreset = (): Promise<number | null> =>
   withCore(async () => (await core.get_switch_preset()) ?? null);
 export const setSwitchPreset = (preset: number): Promise<void> =>

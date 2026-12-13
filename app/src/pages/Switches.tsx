@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { PageHeader, Section } from "@/components/Page";
+import { PageHeader, Section, Segmented } from "@/components/Page";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -34,7 +34,6 @@ import {
   getSwitchPreset,
   readKeymapLayer,
   setKeyLayer,
-  setSwitchesAll,
   setSwitchesGlobal,
   setSwitchesSome,
   setSwitchKey,
@@ -44,6 +43,7 @@ import {
   travelStream,
   type ConnectedDevice,
   type KeySwitch,
+  type SwitchGroup,
   type SwitchSettings,
   type SwitchType,
   type TravelRange,
@@ -76,6 +76,14 @@ const KINDS: { value: number; label: () => string }[] = [
   { value: KIND_TOGGLE, label: () => t("Toggle") },
   { value: KIND_TOGGLE_REPEAT, label: () => t("Toggle, repeating") },
   { value: KIND_SNAP, label: () => t("Snap") },
+];
+
+type Tab = SwitchGroup | "advanced";
+
+const TABS = (): [Tab, string][] => [
+  ["actuation", t("Actuation point")],
+  ["rapidTrigger", t("Rapid trigger")],
+  ["advanced", t("Advanced keys")],
 ];
 
 const PRESETS: { value: number; label: () => string }[] = [
@@ -273,15 +281,21 @@ function PlainRows({
   unit,
   onChange,
   travelLabel,
+  only,
 }: {
   value: KeySwitch;
   ranges: ReturnType<typeof rangesFor>;
   unit: number;
   onChange: (k: KeySwitch) => void;
   travelLabel?: string;
+  only?: SwitchGroup;
 }) {
+  const actuation = only !== "rapidTrigger";
+  const rapid = only !== "actuation";
   return (
     <>
+      {actuation && (
+        <>
       <Row
         label={travelLabel ?? t("Actuation point")}
         value={value.travel}
@@ -296,6 +310,10 @@ function PlainRows({
         unit={unit}
         onChange={(v) => onChange({ ...value, lift: v })}
       />
+        </>
+      )}
+      {rapid && (
+        <>
       <div className="flex items-center justify-between text-sm">
         <div>
           <Label>{t("Rapid trigger")}</Label>
@@ -324,6 +342,9 @@ function PlainRows({
         disabled={!value.rapidTrigger}
         onChange={(v) => onChange({ ...value, rtLift: v })}
       />
+        </>
+      )}
+      {actuation && (
       <Row
         label={t("Bottom dead zone")}
         value={value.deadBottom}
@@ -331,6 +352,7 @@ function PlainRows({
         unit={unit}
         onChange={(v) => onChange({ ...value, deadBottom: v })}
       />
+      )}
     </>
   );
 }
@@ -553,6 +575,7 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
   // Several keys picked at once, and the settings about to go to them.
   const [picked, setPicked] = useState<number[]>([]);
   const [draftPicked, setDraftPicked] = useState<KeySwitch | null>(null);
+  const [tab, setTab] = useState<Tab>("actuation");
   onSampleRef.current = (d) => {
     setDepth(d);
     setPeak((prev) => {
@@ -698,11 +721,12 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
             deadBottom: draftAll.deadBottom,
           })),
         );
-      } else {
-        await setSwitchesAll(
+      } else if (group) {
+        await setSwitchesSome(
           draftAll,
-          settings.keys.map((k) => k.kind),
-          allModel ?? undefined,
+          settings.keys.map((k) => k.slot),
+          group,
+          group === "actuation" ? (allModel ?? undefined) : undefined,
         );
         await load();
       }
@@ -714,7 +738,11 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
     }
   };
 
-  // Boards that take one record a write have no columns to patch.
+  // Boards that take one record a write have no columns to patch, and every
+  // write carries all of a key's settings, so they get one page of them.
+  const tabs = !global;
+  const group = tabs && tab !== "advanced" ? tab : undefined;
+  const advanced = !tabs || tab === "advanced";
   const canPick = writable && !global && customActive;
   const several = canPick && picked.length > 1;
 
@@ -743,10 +771,10 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
   };
 
   const applyPicked = async () => {
-    if (!draftPicked) return;
+    if (!draftPicked || !group) return;
     setBusy(true);
     try {
-      await setSwitchesSome(draftPicked, picked);
+      await setSwitchesSome(draftPicked, picked, group);
       await load();
       toast.success(t("Switch settings written to {n} keys.", { n: picked.length }));
     } catch (e) {
@@ -886,6 +914,11 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
           <Switch id="live-travel" checked={live} onCheckedChange={setLive} disabled={busy} />
         </div>
       )}
+      {tabs && customActive && (
+        <div className="flex justify-center">
+          <Segmented value={tab} options={TABS()} onChange={setTab} />
+        </div>
+      )}
       <KeyboardView
         layout={layout}
         selected={several ? null : (selected?.matrixIndex ?? null)}
@@ -901,13 +934,19 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
           const s = k.matrixIndex === null ? undefined : bySlot.get(k.matrixIndex);
           if (!s) return k.text ?? k.code;
           const kind = KINDS.find((x) => x.value === s.kind);
+          if (tabs && tab === "rapidTrigger") {
+            return s.rapidTrigger ? s.rtPress.toFixed(decimals) : t("off");
+          }
+          if (tabs && tab === "advanced") {
+            return s.kind === KIND_PLAIN ? (k.text ?? k.code) : (kind?.label() ?? String(s.kind));
+          }
           return s.kind === KIND_PLAIN
             ? `${s.travel.toFixed(decimals)}${s.rapidTrigger ? " RT" : ""}`
             : (kind?.label() ?? String(s.kind));
         }}
         onSelect={selectKey}
       />
-      {canPick && (
+      {canPick && group && (
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
           <span>{t("Ctrl or Shift click to pick several keys.")}</span>
           <Button
@@ -939,9 +978,13 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
           ? t("Press keys: each cap shows how far it is pressed, in millimetres.")
           : !customActive
             ? t("Preset actuation points are not reported by this board. Select Custom to edit per-key settings.")
-            : t(
-              "Each key shows its actuation point, or its kind when it is not a plain key. Click a key to edit it alone.",
-            )}
+            : group === "rapidTrigger"
+              ? t("Each key shows its rapid trigger press distance, or off. Click a key to edit it alone.")
+              : tabs && tab === "advanced"
+                ? t("Click a key to give it a kind.")
+                : t(
+                    "Each key shows its actuation point, or its kind when it is not a plain key. Click a key to edit it alone.",
+                  )}
       </p>
       {live && (
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
@@ -968,30 +1011,36 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {customActive && draftAll && (
+        {customActive && draftAll && (!tabs || tab !== "advanced") && (
           <Section title={t("All keys")} hint={t("Written to every key at once. Keys with a kind keep it.")}>
             <div className="space-y-4">
-              {models.length > 0 && (
+              {models.length > 0 && group !== "rapidTrigger" && (
                 <div className="flex items-center justify-between text-sm">
                   <Label>{t("Switch")}</Label>
                   <ModelSelect value={allModel} types={models} onChange={setAllModel} disabled={!writable} keep />
                 </div>
               )}
-              <PlainRows value={draftAll} ranges={ranges} unit={unit} onChange={setDraftAll} />
+              <PlainRows value={draftAll} ranges={ranges} unit={unit} onChange={setDraftAll} only={group} />
               <Button size="sm" onClick={applyAll} disabled={!writable || busy}>
                 {busy ? t("Writing. Leave the keyboard plugged in.") : t("Apply to all keys")}
               </Button>
             </div>
           </Section>
         )}
-        {several && draftPicked && (
+        {several && draftPicked && group && (
           <Section
             title={t("{n} keys", { n: picked.length })}
             hint={t("Written to the picked keys at once. Keys with a kind keep it.")}
           >
             <div className="space-y-4">
               <p className="font-mono text-sm">{picked.map(nameOf).join(" ")}</p>
-              <PlainRows value={draftPicked} ranges={ranges} unit={unit} onChange={setDraftPicked} />
+              <PlainRows
+                value={draftPicked}
+                ranges={ranges}
+                unit={unit}
+                onChange={setDraftPicked}
+                only={group}
+              />
               <Button size="sm" onClick={applyPicked} disabled={!writable || busy}>
                 {busy
                   ? t("Writing. Leave the keyboard plugged in.")
@@ -1000,10 +1049,44 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
             </div>
           </Section>
         )}
+        {several && !group && (
+          <p className="text-sm text-muted-foreground">{t("Pick one key to give it a kind.")}</p>
+        )}
+        {tabs && customActive && tab === "advanced" && (
+          <Section title={t("Advanced keys in use")}>
+            {settings.keys.some((k) => k.kind !== KIND_PLAIN && keysBySlot.has(k.slot)) ? (
+              <div className="flex flex-col items-start gap-1">
+                {settings.keys
+                  .filter((k) => k.kind !== KIND_PLAIN && keysBySlot.has(k.slot))
+                  .map((k) => (
+                    <Button
+                      key={k.slot}
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setPicked([]);
+                        setSelected(keysBySlot.get(k.slot) ?? null);
+                      }}
+                    >
+                      <span className="font-mono">{nameOf(k.slot)}</span>
+                      <span className="text-muted-foreground">
+                        {KINDS.find((x) => x.value === k.kind)?.label() ??
+                          t("Unknown kind {n}", { n: k.kind })}
+                      </span>
+                    </Button>
+                  ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {t("None yet. Pick a key and give it a kind.")}
+              </p>
+            )}
+          </Section>
+        )}
         {!several && customActive && draftKey && selected && (
           <Section title={<span className="font-mono">{selected.text ?? selected.code}</span>}>
             <div className="space-y-4">
-              {models.length > 0 && (
+              {models.length > 0 && (!tabs || tab === "actuation") && (
                 <div className="flex items-center justify-between text-sm">
                   <div>
                     <Label>{t("Switch")}</Label>
@@ -1017,6 +1100,8 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
                   />
                 </div>
               )}
+              {advanced && (
+                <>
               <div className="flex items-center justify-between text-sm">
                 <Label>{t("Kind")}</Label>
                 <Select
@@ -1042,7 +1127,9 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
                 </Select>
               </div>
               <p className="text-xs text-muted-foreground">{kindHint(draftKey.kind)}</p>
-              {live && selectedSlot !== null && (
+                </>
+              )}
+              {live && selectedSlot !== null && (!tabs || tab !== "advanced") && (
                 <div className="space-y-2 rounded-md border p-3 text-sm">
                   <div className="flex items-baseline justify-between">
                     <Label>{t("Live")}</Label>
@@ -1054,17 +1141,19 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
                     marks={[draftKey.travel, draftKey.lift]}
                   />
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!writable || peakMm <= 0}
-                      onClick={() => setDraftKey({ ...draftKey, travel: peakSet })}
-                    >
-                      {peakSet < peakMm - unit / 2
-                        ? t("Actuate as deep as this board allows: {mm} mm", { mm: peakSet.toFixed(decimals) })
-                        : t("Actuate at the deepest point: {mm} mm", { mm: peakSet.toFixed(decimals) })}
-                    </Button>
-                    {draftKey.rapidTrigger && (
+                    {(!tabs || tab === "actuation") && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!writable || peakMm <= 0}
+                        onClick={() => setDraftKey({ ...draftKey, travel: peakSet })}
+                      >
+                        {peakSet < peakMm - unit / 2
+                          ? t("Actuate as deep as this board allows: {mm} mm", { mm: peakSet.toFixed(decimals) })
+                          : t("Actuate at the deepest point: {mm} mm", { mm: peakSet.toFixed(decimals) })}
+                      </Button>
+                    )}
+                    {(!tabs || tab === "rapidTrigger") && draftKey.rapidTrigger && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -1082,14 +1171,26 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
                   </p>
                 </div>
               )}
-              <PlainRows
-                value={draftKey}
-                ranges={ranges}
-                unit={unit}
-                onChange={setDraftKey}
-                travelLabel={draftKey.kind === KIND_DKS ? t("Second point") : undefined}
-              />
-              {draftKey.kind === KIND_DKS && (
+              {(!tabs || tab !== "advanced") && (
+                <PlainRows
+                  value={draftKey}
+                  ranges={ranges}
+                  unit={unit}
+                  onChange={setDraftKey}
+                  travelLabel={draftKey.kind === KIND_DKS ? t("Second point") : undefined}
+                  only={group}
+                />
+              )}
+              {advanced && tabs && draftKey.kind === KIND_DKS && (
+                <Row
+                  label={t("Second point")}
+                  value={draftKey.travel}
+                  r={ranges.travel}
+                  unit={unit}
+                  onChange={(v) => setDraftKey({ ...draftKey, travel: v })}
+                />
+              )}
+              {advanced && draftKey.kind === KIND_DKS && (
                 <DksRows
                   value={draftKey}
                   entries={draftEntries}
@@ -1099,7 +1200,7 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
                   onEntry={setEntry}
                 />
               )}
-              {draftKey.kind === KIND_MOD_TAP && (
+              {advanced && draftKey.kind === KIND_MOD_TAP && (
                 <div className="space-y-3 text-sm">
                   <div className="flex items-center justify-between">
                     <Label>{t("Held")}</Label>
@@ -1124,13 +1225,13 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
                   </div>
                 </div>
               )}
-              {(draftKey.kind === KIND_TOGGLE || draftKey.kind === KIND_TOGGLE_REPEAT) && (
+              {advanced && (draftKey.kind === KIND_TOGGLE || draftKey.kind === KIND_TOGGLE_REPEAT) && (
                 <div className="flex items-center justify-between text-sm">
                   <Label>{t("Key")}</Label>
                   <KeySelect value={draftEntries[0] ?? [0, 0, 0, 0]} onChange={(e) => setEntry(0, e)} />
                 </div>
               )}
-              {draftKey.kind === KIND_SNAP && (
+              {advanced && draftKey.kind === KIND_SNAP && (
                 <div className="flex items-center justify-between text-sm">
                   <Label>{t("Partner")}</Label>
                   <Select
