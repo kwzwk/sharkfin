@@ -23,6 +23,7 @@ vi.mock("react", async (original) => ({
 }));
 vi.mock("@/lib/layout-loader", () => ({ useBoardLayout: () => ({ layout: { keys: [key] }, resolving: false }) }));
 vi.mock("@/lib/use-profile", () => ({ useBoardProfile: () => ({ profile: 0 }) }));
+vi.mock("@/lib/profile-names", () => ({ useProfileNames: () => ({ label: String }) }));
 vi.mock("@/lib/i18n", () => ({ t: (s: string) => s }));
 
 function elements(node: ReactNode): ReactElement<Record<string, unknown>>[] {

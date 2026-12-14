@@ -26,6 +26,7 @@ import { decodeDks, encodeDks, type DksAction } from "@/lib/dks";
 import { useBoardLayout, type LayoutKey } from "@/lib/layout-loader";
 import { loadSwitchHistory, saveSwitchHistory, switchHistoryKey } from "@/lib/switch-history";
 import { useBoardProfile } from "@/lib/use-profile";
+import { useProfileNames } from "@/lib/profile-names";
 import KeyboardView from "@/components/KeyboardView";
 import { togglePick, wasdSlots } from "@/lib/selection";
 import Waiting from "@/components/Waiting";
@@ -451,7 +452,12 @@ function DksRows({
 
 export default function SwitchesPage({ device }: { device: ConnectedDevice | null }) {
   const { layout, resolving } = useBoardLayout(device);
-  const { profile } = useBoardProfile(device);
+  const { profile, count: profileCount, select: selectProfile, switching } =
+    useBoardProfile(device);
+  const profileNames = useProfileNames(device?.spec.id);
+  // A read that finishes after a newer one has started is for an old profile.
+  const settingsRead = useRef(0);
+  const layersRead = useRef(0);
   const [settings, setSettings] = useState<SwitchSettings | null>(null);
   const [preset, setPreset] = useState<number | null>(null);
   const [layers, setLayers] = useState<number[][] | null>(null);
@@ -472,6 +478,9 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
   const historyKey = device ? switchHistoryKey(device, profile) : null;
 
   const load = useCallback(async () => {
+    const read = ++settingsRead.current;
+    // The board answers for the profile it is on, so wait until it has moved.
+    if (switching) return;
     if (!board || access === "none") {
       setSettings(null);
       return;
@@ -485,6 +494,7 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
             keys: Array.from({ length: YC500_SLOTS }, (_, i) => sent.get(i) ?? yc500Default(i, device?.spec.id)),
           }
         : await getSwitches();
+      if (read !== settingsRead.current) return;
       setSettings(s);
       // The "all keys" draft starts from the most common key, so one click
       // without changes writes back what the board already has.
@@ -494,9 +504,11 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
     } catch (e) {
       toast.error(t("Could not read switch settings: {e}", { e: String(e) }));
     }
-  }, [board, access, global, historyKey]);
+  }, [board, access, global, historyKey, switching]);
 
   const loadLayers = useCallback(async () => {
+    const read = ++layersRead.current;
+    if (switching) return;
     if (!board || access === "none") {
       setLayers(null);
       return;
@@ -504,11 +516,12 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
     try {
       const out: number[][] = [];
       for (let i = 0; i < 4; i++) out.push(await readKeymapLayer(profile, i));
+      if (read !== layersRead.current) return;
       setLayers(out);
     } catch (e) {
       toast.error(t("Could not read the keymap sub-layers: {e}", { e: String(e) }));
     }
-  }, [board, access, profile]);
+  }, [board, access, profile, switching]);
 
   useEffect(() => {
     load();
@@ -643,7 +656,7 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
       </div>
     );
   }
-  if (!settings || resolving) {
+  if (!settings || resolving || switching) {
     return (
       <div className="flex h-full items-center justify-center">
         <Waiting label={t("Reading switch settings…")} />
@@ -863,6 +876,16 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
     }
   };
 
+  const changeProfile = (next: number) => {
+    // Drop what is on screen, so nothing from this profile can be written to
+    // the next one.
+    setSettings(null);
+    setLayers(null);
+    setSelected(null);
+    setDraftKey(null);
+    selectProfile(next);
+  };
+
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6">
       <div>
@@ -913,10 +936,32 @@ export default function SwitchesPage({ device }: { device: ConnectedDevice | nul
         </div>
       )}
 
-      {canLive && (
-        <div className="flex items-center justify-end gap-2 text-sm">
-          <Label htmlFor="live-travel">{t("Live travel")}</Label>
-          <Switch id="live-travel" checked={live} onCheckedChange={setLive} disabled={busy} />
+      {(profileCount > 1 || canLive) && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          {profileCount > 1 && (
+            <Select
+              value={String(profile)}
+              onValueChange={(v) => changeProfile(Number(v))}
+              disabled={busy}
+            >
+              <SelectTrigger size="sm" className="w-36" aria-label={t("Profile")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Array.from({ length: profileCount }, (_, i) => i).map((p) => (
+                  <SelectItem key={p} value={String(p)}>
+                    {profileNames.label(p)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {canLive && (
+            <div className="ml-auto flex items-center gap-2">
+              <Label htmlFor="live-travel">{t("Live travel")}</Label>
+              <Switch id="live-travel" checked={live} onCheckedChange={setLive} disabled={busy} />
+            </div>
+          )}
         </div>
       )}
       {tabs && customActive && (

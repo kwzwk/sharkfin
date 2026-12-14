@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: JR Lanteigne <root@dnim.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The onboard profile, shared by the Keys and Macros pages.
+// The onboard profile, shared by the Keys, Macros and Switches pages.
 //
-// Both pages read and write a profile's keymap, so the number they hold has
-// to be the one the keyboard is actually running. It is read from the board
+// These pages read and write one profile at a time, so the number they hold
+// has to be the one the keyboard is actually running. It is read from the board
 // on connect and written back when the user picks another, because editing a
 // profile you are not typing on looks exactly like a write that did nothing.
 import { useCallback, useEffect, useState } from "react";
