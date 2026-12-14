@@ -679,5 +679,11 @@
   "Standard keys": "標準按鍵",
   "The base layer as the board shipped.": "恢復出廠時的基本層。",
   "This replaced a key that switches profiles. Undo brings it back.": "這取代了一個切換設定檔的按鍵。復原即可找回。",
-  "Rename profile": "重新命名設定檔"
+  "Rename profile": "重新命名設定檔",
+  "Ducky One 2 Mini": "Ducky One 2 Mini",
+  "Poker 3": "Poker 3",
+  "HHKB": "HHKB",
+  "Its Fn layer: arrows on WASD and IJKL, F-keys and more.": "它的 Fn 層：WASD 和 IJKL 為方向鍵，還有 F 鍵等。",
+  "Its Fn layer: arrows on IJKL, media on Q W E and S D F.": "它的 Fn 層：IJKL 為方向鍵，Q W E 和 S D F 控制媒體。",
+  "Its Fn layer: arrows on [ ; ' and /, Home and End on K and comma.": "它的 Fn 層：[ ; ' 和 / 為方向鍵，K 和逗號為 Home 和 End。"
 }

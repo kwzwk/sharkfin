@@ -73,6 +73,7 @@ export const GROUPS: { name: string; items: Assignable[] }[] = [
       key(70, "PrtSc"),
       key(71, "ScrLk"),
       key(72, "Pause"),
+      key(101, "Menu"),
     ],
   },
   {

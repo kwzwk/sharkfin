@@ -15,6 +15,15 @@ export interface Preset {
 
 const key = (usage: number) => [0, 0, usage, 0];
 const media = (code: number) => [3, 0, code, 0];
+const mouse = (a: number, b = 0) => [1, 0, a, b];
+const F_ROW: [string, number[]][] = [
+  "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6",
+  "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal",
+].map((code, i) => [code, key(58 + i)]);
+/** Up, left, down, right on I J K L. */
+const IJKL: [string, number[]][] = [
+  ["KeyI", key(82)], ["KeyJ", key(80)], ["KeyK", key(81)], ["KeyL", key(79)],
+];
 const letter = (c: string) => key(4 + c.charCodeAt(0) - 65);
 
 // The keys an alternative alphabet moves. Both alphabets name all of them,
@@ -84,7 +93,7 @@ const RECIPES: Recipe[] = [
     hint: "Arrows on IJKL, Home and End on U and O, page keys on H and N.",
     layer: "fn",
     keys: [
-      ["KeyI", key(82)], ["KeyJ", key(80)], ["KeyK", key(81)], ["KeyL", key(79)],
+      ...IJKL,
       ["KeyU", key(74)], ["KeyO", key(77)], ["KeyH", key(75)], ["KeyN", key(78)],
     ],
   },
@@ -93,10 +102,7 @@ const RECIPES: Recipe[] = [
     name: "F-keys on numbers",
     hint: "Fn with the number row gives F1 to F12.",
     layer: "fn",
-    keys: [
-      "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6",
-      "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal",
-    ].map((code, i): [string, number[]] => [code, key(58 + i)]),
+    keys: F_ROW,
   },
   {
     id: "media",
@@ -106,6 +112,54 @@ const RECIPES: Recipe[] = [
     keys: [
       ["KeyZ", media(182)], ["KeyX", media(205)], ["KeyC", media(181)],
       ["KeyV", media(226)], ["KeyB", media(234)], ["KeyN", media(233)],
+    ],
+  },
+  // The Fn layers of well-known 60% boards, as their makers print them. The
+  // Ducky one differs in one place: WASD are arrows, not mouse movement.
+  {
+    id: "ducky",
+    name: "Ducky One 2 Mini",
+    hint: "Its Fn layer: arrows on WASD and IJKL, F-keys and more.",
+    layer: "fn",
+    keys: [
+      ["Escape", key(53)], ...F_ROW, ["Backspace", key(76)],
+      ["KeyW", key(82)], ["KeyA", key(80)], ["KeyS", key(81)], ["KeyD", key(79)],
+      ["KeyQ", mouse(240)], ["KeyE", mouse(241)],
+      ["KeyR", mouse(245, 1)], ["KeyF", mouse(245, 255)],
+      ...IJKL,
+      ["KeyY", key(73)], ["KeyO", key(72)], ["KeyP", key(75)], ["BracketLeft", key(74)],
+      ["BracketRight", key(70)], ["Backslash", key(101)],
+      ["KeyH", key(71)], ["Semicolon", key(78)], ["Quote", key(77)],
+      ["KeyN", [3, 0, 146, 1]], ["KeyM", media(226)],
+      ["Comma", media(234)], ["Period", media(233)],
+    ],
+  },
+  {
+    id: "poker",
+    name: "Poker 3",
+    hint: "Its Fn layer: arrows on IJKL, media on Q W E and S D F.",
+    layer: "fn",
+    keys: [
+      ["Escape", key(53)], ...F_ROW, ["Backspace", key(76)],
+      ...IJKL,
+      ["KeyP", key(70)], ["BracketLeft", key(71)], ["BracketRight", key(72)],
+      ["KeyH", key(74)], ["KeyN", key(77)], ["KeyU", key(75)], ["KeyO", key(78)],
+      ["Semicolon", key(73)], ["Quote", key(76)], ["KeyZ", key(101)],
+      ["KeyQ", media(182)], ["KeyW", media(205)], ["KeyE", media(181)],
+      ["KeyS", media(234)], ["KeyD", media(233)], ["KeyF", media(226)],
+    ],
+  },
+  {
+    id: "hhkb",
+    name: "HHKB",
+    hint: "Its Fn layer: arrows on [ ; ' and /, Home and End on K and comma.",
+    layer: "fn",
+    keys: [
+      ...F_ROW, ["Backslash", key(73)], ["Backspace", key(76)], ["Tab", key(57)],
+      ["KeyI", key(70)], ["KeyO", key(71)], ["KeyP", key(72)],
+      ["BracketLeft", key(82)], ["Semicolon", key(80)], ["Quote", key(79)], ["Slash", key(81)],
+      ["KeyK", key(74)], ["Comma", key(77)], ["KeyL", key(75)], ["Period", key(78)],
+      ["KeyA", media(234)], ["KeyS", media(233)], ["KeyD", media(226)],
     ],
   },
 ];

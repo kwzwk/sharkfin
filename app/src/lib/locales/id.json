@@ -405,5 +405,11 @@
   "Standard keys": "Tombol standar",
   "The base layer as the board shipped.": "Lapisan dasar seperti bawaan pabrik.",
   "This replaced a key that switches profiles. Undo brings it back.": "Ini mengganti tombol pengalih profil. Urungkan untuk mengembalikannya.",
-  "Rename profile": "Ganti nama profil"
+  "Rename profile": "Ganti nama profil",
+  "Ducky One 2 Mini": "Ducky One 2 Mini",
+  "Poker 3": "Poker 3",
+  "HHKB": "HHKB",
+  "Its Fn layer: arrows on WASD and IJKL, F-keys and more.": "Lapisan Fn-nya: panah di WASD dan IJKL, tombol F, dan lainnya.",
+  "Its Fn layer: arrows on IJKL, media on Q W E and S D F.": "Lapisan Fn-nya: panah di IJKL, media di Q W E dan S D F.",
+  "Its Fn layer: arrows on [ ; ' and /, Home and End on K and comma.": "Lapisan Fn-nya: panah di [ ; ' dan /, Home dan End di K dan koma."
 }

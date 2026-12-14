@@ -7,6 +7,7 @@ const codes = [
   ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((c) => `Key${c}`),
   "Minus", "Equal", "BracketLeft", "BracketRight", "Semicolon", "Quote",
   "Comma", "Period", "Slash", "CapsLock", "MetaLeft",
+  "Escape", "Backspace", "Backslash", "Tab",
 ];
 const layout = {
   keys: codes.map((code, matrixIndex) => ({ code, matrixIndex, matrixEntry: [0, 0, 4, 0] })) as unknown as LayoutKey[],
@@ -16,7 +17,7 @@ const slot = (code: string) => layout.keys.find((k) => k.code === code)!.matrixI
 
 describe("layout presets", () => {
   it("offers every preset on a 60% board", () => {
-    expect(presetsFor(layout)).toHaveLength(9);
+    expect(presetsFor(layout)).toHaveLength(12);
   });
 
   it("maps an alphabet by position", () => {
@@ -33,6 +34,20 @@ describe("layout presets", () => {
     expect(slots("colemak")).toEqual(slots("dvorak"));
     for (const id of ["colemak", "dvorak"]) {
       expect(new Set(byId(id).keys.map(([, e]) => e[2])).size).toBe(35);
+    }
+  });
+
+  it("puts each maker's keys where the maker has them", () => {
+    const of = (id: string, code: string) => byId(id).keys.find(([s]) => s === slot(code))?.[1];
+    expect(of("ducky", "BracketRight")).toEqual([0, 0, 70, 0]); // PrtSc
+    expect(of("ducky", "KeyW")).toEqual([0, 0, 82, 0]); // up, as on I
+    expect(of("poker", "KeyP")).toEqual([0, 0, 70, 0]); // PrtSc
+    expect(of("hhkb", "Slash")).toEqual([0, 0, 81, 0]); // down
+  });
+
+  it("names each key once", () => {
+    for (const p of presetsFor(layout)) {
+      expect(new Set(p.keys.map(([s]) => s)).size).toBe(p.keys.length);
     }
   });
 
