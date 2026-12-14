@@ -18,6 +18,8 @@
 
 ![keymap editor](docs/keys-abyss.png)
 
+![ready-made layouts for each profile](docs/layouts-abyss.png)
+
 Remap keys, set the RGB, record macros and change device settings on 1511
 keyboards built on ROYUAN hardware: Attack Shark, Hator, ikbc, NOPPOO,
 Epomaker, Akko, MEETION, rongyuan and more.
@@ -30,6 +32,7 @@ factory reset, display pictures and Setup. Bluetooth has no settings
 channel. sharkfin never flashes firmware.
 
 **[Use it in a browser](https://app.getsharkfin.com/) ·
+[Try this version](https://kwzwk.github.io/sharkfin/) ·
 [Download](https://github.com/dniminenn/sharkfin/releases) ·
 [Is my board supported?](docs/BOARDS.md)**
 
@@ -119,6 +122,8 @@ board drawn for everyone who owns one.
 - **Colorways.** The whole app re-skins like a keycap set swap: Abyss,
   Olivia, Laser, Botanical, 8008.
 
+![switch settings](docs/switches-abyss.png)
+
 ![lighting, Olivia colorway](docs/lighting-olivia.png)
 
 No cloud, no telemetry, no background services. The desktop app is one
@@ -133,6 +138,9 @@ in Chrome, Edge or another Chromium browser and plug the keyboard in. The
 page reaches only the keyboard's settings channel and never sees your typing.
 It keeps working without a connection after the first visit, and the browser
 can install it as an app.
+
+The newest changes in this fork are at
+**[kwzwk.github.io/sharkfin](https://kwzwk.github.io/sharkfin/)**.
 
 For the desktop app, download a release or build it yourself. Each release
 lists its SHA256SUMS, and every file in it is attested by the build that made
