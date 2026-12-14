@@ -184,6 +184,18 @@ export function presetsFor(layout: { keys: LayoutKey[]; grid?: boolean }): Prese
       keys: factory,
     });
   }
+  // Every key but Fn, so it is offered only where the picture says which
+  // key that is.
+  const isFn = (entry: number[]) => entry[0] === 10 && entry[1] === 1;
+  if (!layout.grid && factory.some(([, e]) => isFn(e))) {
+    out.push({
+      id: "fn-empty",
+      name: "Empty Fn layer",
+      hint: "Removes every Fn shortcut. The Fn key stays.",
+      layer: "fn",
+      keys: factory.filter(([, e]) => !isFn(e)).map(([slot]) => [slot, [0, 0, 0, 0]]),
+    });
+  }
   for (const r of RECIPES) {
     if (!r.keys.every(([code]) => slots.has(code))) continue;
     out.push({ ...r, keys: r.keys.map(([code, entry]) => [slots.get(code)!, entry]) });

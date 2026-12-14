@@ -51,6 +51,15 @@ describe("layout presets", () => {
     }
   });
 
+  it("empties the Fn layer but for the Fn key", () => {
+    const fn = { code: "Fn", matrixIndex: 99, matrixEntry: [10, 1, 0, 0] } as unknown as LayoutKey;
+    const empty = presetsFor({ keys: [...layout.keys, fn] }).find((p) => p.id === "fn-empty")!;
+    expect(empty.layer).toBe("fn");
+    expect(empty.keys.map(([s]) => s)).toEqual(layout.keys.map((k) => k.matrixIndex));
+    expect(empty.keys.every(([, e]) => e.every((b) => b === 0))).toBe(true);
+    expect(presetsFor(layout).map((p) => p.id)).not.toContain("fn-empty");
+  });
+
   it("leaves out a preset the board lacks a key for", () => {
     const small = { keys: layout.keys.filter((k) => k.code !== "CapsLock") };
     expect(presetsFor(small).map((p) => p.id)).not.toContain("caps-ctrl");

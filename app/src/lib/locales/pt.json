@@ -411,5 +411,7 @@
   "HHKB": "HHKB",
   "Its Fn layer: arrows on WASD and IJKL, F-keys and more.": "A camada Fn dele: setas em WASD e IJKL, teclas F e mais.",
   "Its Fn layer: arrows on IJKL, media on Q W E and S D F.": "A camada Fn dele: setas em IJKL, mídia em Q W E e S D F.",
-  "Its Fn layer: arrows on [ ; ' and /, Home and End on K and comma.": "A camada Fn dele: setas em [ ; ' e /, Home e End em K e vírgula."
+  "Its Fn layer: arrows on [ ; ' and /, Home and End on K and comma.": "A camada Fn dele: setas em [ ; ' e /, Home e End em K e vírgula.",
+  "Empty Fn layer": "Camada Fn vazia",
+  "Removes every Fn shortcut. The Fn key stays.": "Remove todos os atalhos Fn. A tecla Fn continua."
 }
