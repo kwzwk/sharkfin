@@ -28,7 +28,8 @@ for (const f of files) {
   if (rel === "/sw.js" || rel === "/tauri.svg" || rel === "/vite.svg") continue;
   hash.update(rel);
   hash.update(readFileSync(f));
-  assets.push(rel === "/index.html" ? "/" : rel);
+  // Relative to sw.js, so the build also works under a subpath.
+  assets.push(rel === "/index.html" ? "./" : "." + rel);
 }
 const version = "sharkfin-" + hash.digest("hex").slice(0, 12);
 
@@ -47,7 +48,11 @@ self.addEventListener("activate", (e) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))),
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith("sharkfin-") && k !== VERSION)
+            .map((k) => caches.delete(k)),
+        ),
       ),
   );
 });
@@ -59,7 +64,7 @@ self.addEventListener("message", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  const key = e.request.mode === "navigate" ? "/" : url.pathname;
+  const key = e.request.mode === "navigate" ? "./" : url.pathname;
   e.respondWith(caches.match(key).then((hit) => hit || fetch(e.request)));
 });
 `;

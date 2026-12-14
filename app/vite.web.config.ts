@@ -10,6 +10,8 @@ import { licenseAssets } from "./vite-license-assets";
 import { layoutIndex } from "./vite-layout-index";
 
 export default defineConfig({
+  // The path the page is served under, when that is not the root.
+  base: process.env.WEB_BASE || "/",
   plugins: [react(), tailwindcss(), licenseAssets(), layoutIndex()],
 
   resolve: {
