@@ -287,6 +287,9 @@ jobs:
   aur:
     name: AUR
     needs: publish
+    # The AUR packages are upstream's. A fork has no key for them, and a tag
+    # with a suffix is not a valid pkgver.
+    if: github.repository == 'dniminenn/sharkfin'
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
