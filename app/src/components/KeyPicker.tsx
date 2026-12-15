@@ -22,7 +22,7 @@ const COMBO_KEYS: { label: string; usage: number }[] = GROUPS.flatMap((g) =>
   g.items
     .filter((i) => i.entry[0] === 0 && i.entry[2] !== 0)
     .map((i) => ({ label: i.label, usage: i.entry[2] })),
-);
+).filter((k, i, all) => all.findIndex((o) => o.usage === k.usage) === i);
 
 function readRecents(): Assignable[] {
   try {

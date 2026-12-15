@@ -687,5 +687,6 @@
   "Its Fn layer: arrows on IJKL, media on Q W E and S D F.": "它的 Fn 层：IJKL 为方向键，Q W E 和 S D F 控制媒体。",
   "Its Fn layer: arrows on [ ; ' and /, Home and End on K and comma.": "它的 Fn 层：[ ; ' 和 / 为方向键，K 和逗号为 Home 和 End。",
   "Empty Fn layer": "空白 Fn 层",
-  "Removes every Fn shortcut. The Fn key stays.": "清除所有 Fn 快捷键。Fn 键保留。"
+  "Removes every Fn shortcut. The Fn key stays.": "清除所有 Fn 快捷键。Fn 键保留。",
+  "German keys": "德语按键"
 }

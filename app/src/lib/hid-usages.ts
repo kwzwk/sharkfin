@@ -93,6 +93,19 @@ export const GROUPS: { name: string; items: Assignable[] }[] = [
     ],
   },
   {
+    // The keyboard sends key positions, and the computer's layout turns them
+    // into letters. These are the positions German layouts use for them.
+    name: "German keys",
+    items: [
+      key(52, "Ä"),
+      key(51, "Ö"),
+      key(47, "Ü"),
+      key(45, "ß"),
+      key(100, "< > |"),
+      key(50, "# '"),
+    ],
+  },
+  {
     name: "Mouse",
     items: [
       { label: "Left", entry: [1, 0, 240, 0] },
